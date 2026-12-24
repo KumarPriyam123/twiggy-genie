@@ -45,7 +45,7 @@ function cartFingerprint(cart: Cart, deliverTo: string): string {
 export function secondConfirmationReasons(total: number, spendingLimit: number | null): string[] {
   const reasons = [];
   if (total > HIGH_VALUE_LIMIT) reasons.push(`₹${total} is above ₹${HIGH_VALUE_LIMIT}`);
-  if (spendingLimit !== null && total > spendingLimit) reasons.push(`₹${total} is over the ₹${spendingLimit} budget`);
+  if (spendingLimit !== null && total > spendingLimit) reasons.push(`₹${total} is over the ₹${spendingLimit} limit`);
   return reasons;
 }
 

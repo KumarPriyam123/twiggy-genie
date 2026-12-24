@@ -64,6 +64,7 @@ export interface SearchFilters {
   restaurant_id?: string;
   cuisine?: string;
   veg_only?: boolean;
+  jain_only?: boolean;
   max_price?: number;
   min_rating?: number;
   max_eta_minutes?: number;
@@ -158,6 +159,7 @@ export async function searchRestaurants(user: User, filters: SearchFilters): Pro
     const haystack = searchWords(`${dish.name} ${restaurant.cuisine} ${restaurant.name}`);
     if (!words.every((w) => haystack.includes(w))) continue;
     if (filters.veg_only && dish.veg_type !== "veg") continue;
+    if (filters.jain_only && !(dish.veg_type === "veg" && dish.jain_friendly)) continue;
     if (filters.max_price !== undefined && dish.price > filters.max_price) continue;
     if (filters.min_rating !== undefined && restaurant.rating < filters.min_rating) continue;
     if (filters.min_spice !== undefined && dish.spice_level < filters.min_spice) continue;

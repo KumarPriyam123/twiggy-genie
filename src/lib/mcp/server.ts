@@ -56,6 +56,7 @@ export function buildMcpServer(user: User): McpServer {
         cuisine: z.string().optional().describe("South Indian, North Indian, Chinese, Street Food, Healthy, Seafood, Biryani or Desserts"),
         restaurant_id: z.string().optional().describe("Only this restaurant, for example R001"),
         veg_only: z.boolean().optional(),
+        jain_only: z.boolean().optional(),
         max_price: z.number().positive().optional().describe("Highest price of one dish, in rupees"),
         min_rating: z.number().min(0).max(5).optional().describe("Lowest restaurant rating"),
         max_eta_minutes: z.number().positive().optional().describe("Latest delivery, in minutes from now"),

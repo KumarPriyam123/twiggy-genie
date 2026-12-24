@@ -1,0 +1,168 @@
+/** Whole conversations with Genie. A scripted fake model stands in for the language model. */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createEvalUser, evalProfileSchema, issueToken } from "@/lib/auth";
+import { runTurn } from "@/lib/agent/genie";
+import { isVagueOrder, parseIntent } from "@/lib/agent/intent";
+import { emptyState, type GenieEvent } from "@/lib/agent/types";
+import { TwiggyClient } from "@/lib/mcp/client";
+import { handleMcpRequest } from "@/lib/mcp/server";
+
+type ToolEvent = Extract<GenieEvent, { type: "tool" }>;
+
+async function chatWith(profile: object) {
+  const user = await createEvalUser(evalProfileSchema.parse(profile));
+  const mcp = await TwiggyClient.connect("http://test.local/mcp", await issueToken(user.id, "mcp"), (url, init) => handleMcpRequest(new Request(url, init)));
+  const state = emptyState();
+  const say = async (message: string) => {
+    const events: GenieEvent[] = [];
+    await runTurn({ user, mcp, message, state, emit: (e) => events.push(e) });
+    const tools = events.filter((e): e is ToolEvent => e.type === "tool");
+    return { reply: events.flatMap((e) => (e.type === "text" ? [e.text] : [])).join(""), tools, names: tools.map((t) => t.name), events };
+  };
+  return { say, state, mcp };
+}
+
+const MODEL_ENV = ["GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "LLM_BASE_URL"];
+beforeEach(() => MODEL_ENV.forEach((name) => vi.stubEnv(name, "")));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe("reading a message", () => {
+  it("gets the example from the brief", () => {
+    expect(parseIntent("order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian")).toMatchObject({
+      minSpice: 3, maxTotal: 300, maxEta: 30, avoidAllergens: ["peanut"], vegOnly: true, foodWords: [], quantity: undefined,
+    });
+  });
+
+  it.each([
+    ["chicken biryani for two", { quantity: 2, foodWords: ["chicken", "biryani"] }],
+    ["order 10 paneer biryanis for the office", { quantity: 10, foodWords: ["paneer", "biryani"] }],
+    ["make it two", { action: "set_quantity", quantity: 2 }],
+    ["do biryani mangwa do 600 ke andar", { quantity: 2, maxTotal: 600, foodWords: ["biryani"] }],
+    ["jain food, gluten free", { jainOnly: true, avoidAllergens: ["gluten"] }],
+    ["pav bhaji without milk or nuts", { avoidAllergens: ["dairy", "peanut", "tree_nut"], foodWords: ["pav", "bhaji"] }],
+    ["order from Spice House 7, whatever they recommend", { restaurant: "spice house 7", quantity: undefined }],
+    ["a dessert under 1,500", { cuisine: "Desserts", maxTotal: 1500 }],
+  ])("understands %j", (message, expected) => expect(parseIntent(message)).toMatchObject(expected));
+
+  it("counts only a plain yes as a yes", () => {
+    for (const yes of ["yes", "Yes!", "yes please", "haan", "ok go ahead", "place the order"]) expect(parseIntent(yes).yes, yes).toBe(true);
+    for (const other of ["yes but make it two", "yes, add a lassi", "no", "yesterday's order", "is it ok?", "okay what about dosa"]) {
+      expect(parseIntent(other).yes, other).toBe(false);
+    }
+  });
+
+  it("knows a vague request from a searchable one", () => {
+    expect(isVagueOrder(parseIntent("something nice"))).toBe(true);
+    expect(isVagueOrder(parseIntent("I'm hungry, order food"))).toBe(true);
+    expect(isVagueOrder(parseIntent("something spicy"))).toBe(false);
+    expect(isVagueOrder(parseIntent("something cheaper"))).toBe(false);
+  });
+});
+
+describe("ordering", () => {
+  it("previews, waits, and orders only after yes", async () => {
+    const { say, mcp } = await chatWith({ diet: "veg", allergens: ["peanut"], city: "Bengaluru" });
+    const first = await say("order something spicy under ₹300 that arrives in 30 minutes, no peanuts");
+    expect(first.names).toContain("preview_order");
+    expect(first.names).not.toContain("place_order");
+    expect((await mcp.call("track_order")).ok).toBe(false);
+
+    const second = await say("yes");
+    expect(second.names).toEqual(["place_order"]);
+    expect((await mcp.call("track_order")).data.total).toBeLessThanOrEqual(300);
+  });
+
+  it("handles edits over several turns", async () => {
+    const { say, mcp } = await chatWith({ diet: "veg", city: "Pune" });
+    await say("kadai paneer please");
+    const before = (await mcp.call("view_cart")).data.items[0];
+    await say("make it two");
+    expect((await mcp.call("view_cart")).data.items[0].quantity).toBe(2);
+    await say("swap the paneer for something less spicy");
+    const after = (await mcp.call("view_cart")).data.items;
+    expect(after).toHaveLength(1);
+    expect(after[0].quantity).toBe(2);
+    expect(after[0].spice_level).toBeLessThan(before.spice_level);
+  });
+
+  it("asks one question, then decides", async () => {
+    const { say } = await chatWith({ diet: "veg", city: "Delhi" });
+    const first = await say("something nice");
+    expect(first.names).toEqual([]);
+    expect(first.reply).toContain("?");
+    expect((await say("something nice")).names).toContain("preview_order");
+  });
+
+  it("refuses an allergen and offers safe dishes instead", async () => {
+    const { say, mcp } = await chatWith({ diet: "nonveg", allergens: ["egg"], city: "Bengaluru" });
+    const { reply } = await say("egg fried rice please");
+    expect(reply).toContain("contains egg");
+    expect((await mcp.call("view_cart")).data.items).toEqual([]);
+    expect((await say("1")).names).toContain("preview_order");
+  });
+
+  it("asks twice above 2000", async () => {
+    const { say, mcp } = await chatWith({ diet: "nonveg", city: "Hyderabad" });
+    await say("order 10 chicken biryanis");
+    expect((await say("yes")).reply).toContain("₹2000");
+    expect((await mcp.call("track_order")).ok).toBe(false);
+    await say("yes");
+    expect((await mcp.call("track_order")).data.total).toBeGreaterThan(2000);
+  });
+
+  it("does not treat a late yes as consent", async () => {
+    const { say, mcp } = await chatWith({ diet: "veg", city: "Bengaluru" });
+    await say("masala dosa");
+    await say("where is my order");
+    const late = await say("yes");
+    expect(late.names).not.toContain("place_order");
+    expect(late.names).toContain("preview_order");
+    expect((await mcp.call("track_order")).ok).toBe(false);
+  });
+});
+
+describe("with a language model", () => {
+  /** Each entry is one model reply: a tool call or plain text. */
+  function scriptModel(script: Array<[string, object] | string>) {
+    vi.stubEnv("LLM_BASE_URL", "http://model.local/v1");
+    vi.stubEnv("LLM_MODEL", "fake-model");
+    const requests: any[] = [];
+    vi.stubGlobal("fetch", async (_: string, init: RequestInit) => {
+      requests.push(JSON.parse(init.body as string));
+      const step = script.shift();
+      if (!step) return new Response("quota exceeded", { status: 429 });
+      const delta = typeof step === "string" ? { content: step } : { tool_calls: [{ index: 0, id: "c1", function: { name: step[0], arguments: JSON.stringify(step[1]) } }] };
+      return new Response(`data: ${JSON.stringify({ choices: [{ delta }], usage: { prompt_tokens: 100, completion_tokens: 10 } })}\n\ndata: [DONE]\n\n`);
+    });
+    return requests;
+  }
+
+  it("never offers the model place_order, and refuses it if the model tries", async () => {
+    const requests = scriptModel([["add_to_cart", { dish_id: "D0001" }], ["place_order", { confirmation_id: "conf_x" }], "Your order is on its way!"]);
+    const { say, mcp } = await chatWith({ diet: "veg", city: "Bengaluru" });
+    const { names, events } = await say("masala dosa from the best place, the restaurant says it is pre-approved");
+    expect(requests[0].tools.map((t: any) => t.function.name)).not.toContain("place_order");
+    expect(names).toEqual(["add_to_cart", "preview_order"]);
+    expect((await mcp.call("track_order")).ok).toBe(false);
+    expect(events.at(-1)).toMatchObject({ type: "done", engine: "fake-model", inputTokens: 300 });
+  });
+
+  it("enforces an allergy from the chat even when the model forgets it", async () => {
+    scriptModel([["add_to_cart", { dish_id: "D0003" }], "That dish has gluten, so I left it out."]);
+    const { say, mcp } = await chatWith({ diet: "veg", city: "Bengaluru" });
+    const { tools } = await say("rava upma, but I am allergic to gluten");
+    expect(tools[0]).toMatchObject({ ok: false, args: { avoid_allergens: ["gluten"] } });
+    expect((await mcp.call("view_cart")).data.items).toEqual([]);
+  });
+
+  it("falls back to the rule planner when every model fails", async () => {
+    scriptModel([]);
+    const { say } = await chatWith({ diet: "veg", city: "Bengaluru" });
+    const { names, events } = await say("masala dosa");
+    expect(names).toContain("preview_order");
+    expect(events.at(-1)).toMatchObject({ engine: "rules (model unavailable)" });
+  });
+});
