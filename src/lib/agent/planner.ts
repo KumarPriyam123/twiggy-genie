@@ -2,9 +2,9 @@
  * Genie without a language model. It handles the common requests with the same MCP tools and the
  * same guardrails, so the live link keeps taking orders when a free model quota runs out.
  */
-import type { CartLine } from "../commerce/cart";
-import type { SearchFilters, SearchResult } from "../commerce/catalog";
-import { isSearchable, parseIntent, RELATIVE, type Intent } from "./intent";
+import type { Cart, CartLine } from "../commerce/cart";
+import type { DishView, SearchFilters, SearchResult } from "../commerce/catalog";
+import { isSearchable, parseIntent, RELATIVE, splitDishes, type Intent } from "./intent";
 import { suggestionFor } from "./suggestions";
 import type { Turn } from "./turn";
 import type { DishOption } from "./types";
@@ -65,6 +65,24 @@ async function addAndExplain(turn: Turn, dish: DishOption, quantity: number, why
   if (why) turn.say(why);
 }
 
+/** Several dishes in one message. They must come from one restaurant, so look for one that has them all. */
+async function orderSeveral(turn: Turn, wanted: Intent[]): Promise<void> {
+  const menus: Array<Map<string, Found[]>> = [];
+  for (const dish of wanted) {
+    const { found } = await search(turn, { ...filtersFrom(turn.intent), ...filtersFrom(dish), limit: 20 });
+    menus.push(Map.groupBy(found, (d) => d.restaurant));
+  }
+  const shared = [...menus[0]!.keys()].filter((name) => menus.every((m) => m.has(name)));
+  const names = wanted.map((w) => w.foodWords.join(" "));
+  if (!shared.length) {
+    turn.say(`No single restaurant in ${turn.user.city} has ${names.join(" and ")} that you can eat, and one order can only come from one. I started with the ${names[0]}.`);
+    return orderFood(turn, wanted[0]!);
+  }
+  const score = (name: string) => menus.reduce((sum, m) => sum + value(best(m.get(name)!, false)!), 0);
+  const restaurant = shared.sort((a, b) => score(b) - score(a))[0]!;
+  for (const [n, menu] of menus.entries()) await addAndExplain(turn, best(menu.get(restaurant)!, false)!, wanted[n]!.quantity ?? 1);
+}
+
 async function orderFood(turn: Turn, intent: Intent): Promise<void> {
   const quantity = intent.quantity ?? 1;
   const filters = filtersFrom(intent);
@@ -85,9 +103,13 @@ async function orderFood(turn: Turn, intent: Intent): Promise<void> {
 
   const wanted = intent.foodWords.join(" ") || intent.cuisine || "that";
   if (result.hidden_for_safety.count > 0) {
-    const alternatives = await search(turn, { ...filters, query: undefined, cuisine: undefined, max_price: perDish(preferred) });
+    // Closest first: a vegetarian who asked for chicken biryani would rather see veg biryani than salad.
+    let alternatives = { found: [] as Found[] };
+    for (const query of [...(intent.foodWords.length > 1 ? intent.foodWords.toReversed() : []), undefined]) {
+      if (!alternatives.found.length) alternatives = await search(turn, { ...filters, query, cuisine: undefined, max_price: perDish(preferred) });
+    }
     const reasons = result.hidden_for_safety.reasons.join(" or ");
-    const refusal = `I can't order ${wanted} for you: every match ${reasons.startsWith("not") ? "is " : ""}${reasons}.`;
+    const refusal = `I can't order ${wanted} for you, because it ${reasons.replace(/\bnot\b/g, "is not")}.`;
     if (alternatives.found.length) return turn.offer(`${refusal} These are safe for you:`, variety(alternatives.found));
     return turn.say(refusal);
   }
@@ -211,7 +233,23 @@ export function clarifyingQuestion(turn: Turn): string {
   const { meal, cuisine } = suggestionFor(new Date());
   return turn.hinglish
     ? `Zaroor! Kya khane ka mann hai: ${cuisine}, kuch teekha, ya kuch halka?`
-    : `Happy to help. What are you in the mood for? For ${meal}, ${cuisine} is a popular pick, or tell me a dish, a spice level or a budget.`;
+    : `Happy to help. What are you in the mood for? For ${meal}, people often pick ${cuisine}. You can also tell me a dish, a spice level or a budget.`;
+}
+
+const VEG_LABEL = { veg: "vegetarian", egg: "made with egg", nonveg: "non-vegetarian" };
+
+/** Answers "what's in it?" from the menu. It never guesses beyond the listed allergens. */
+async function describeCart(turn: Turn, cart: Cart): Promise<void> {
+  const { ok, data } = await turn.call("get_menu", { restaurant_id: cart.restaurant!.restaurant_id });
+  if (!ok) return turn.say(data.error.message);
+  for (const item of cart.items) {
+    const dish = (data.dishes as DishView[]).find((d) => d.dish_id === item.dish_id);
+    if (!dish) continue;
+    const allergens = dish.allergens.length ? `lists ${dish.allergens.join(", ")} as allergens` : "lists no allergens";
+    turn.say(`**${dish.name}** is ${VEG_LABEL[dish.veg_type]}, spice level ${dish.spice_level}, and ${allergens}.`);
+  }
+  turn.say("The menu has no full ingredient list, so please check with the restaurant if you have a severe allergy.");
+  await turn.preview();
 }
 
 export async function plan(turn: Turn): Promise<void> {
@@ -240,7 +278,8 @@ export async function plan(turn: Turn): Promise<void> {
   if (intent.action !== "order" || relative) {
     const cart = await turn.cart();
     if (!cart.items.length) return turn.ask("Your cart is empty. Which dish would you like?");
-    if (intent.action === "show_cart") return void (await turn.preview());
+    if (intent.action === "describe") return describeCart(turn, cart);
+    if (intent.action === "show_cart" || intent.action === "place") return void (await turn.preview());
     if (intent.action === "clear_cart") {
       for (const item of cart.items) await turn.call("update_cart", { dish_id: item.dish_id, quantity: 0 });
       return turn.say("Your cart is empty now. What would you like instead?");
@@ -253,6 +292,13 @@ export async function plan(turn: Turn): Promise<void> {
     return swapItem(turn, intent, cart.items);
   }
 
+  if (/\b(something else|another one|not that|kuch aur)\b/.test(intent.text) && !intent.foodWords.length) {
+    const { items } = await turn.cart();
+    const others = (await search(turn, filtersFrom(intent))).found.filter((d) => !items.some((i) => i.dish_id === d.dish_id));
+    if (others.length) return turn.offer("Here are some others:", variety(others));
+  }
+  const dishes = splitDishes(intent);
+  if (dishes.length > 1) return orderSeveral(turn, dishes);
   if (isSearchable(intent)) return orderFood(turn, intent);
   if (intent.yes) return turn.ask("Yes to what? Tell me a dish, a cuisine or a budget and I will find something.");
   if (intent.no) {

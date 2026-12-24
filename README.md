@@ -103,21 +103,21 @@ The REST API uses the same functions and the same token: `GET /api/restaurants`,
 `npm run eval` plays all 40 sample intents against a running server over HTTP, each with a fresh user, including saying "yes" where an order is expected. The grader checks every cart against the raw dataset files, so it does not trust the app's own claim that a dish is safe.
 
 <!-- eval:start -->
-Rule planner, local production build, local Postgres, 24 Dec 2026:
+Rule planner, local production build, embedded Postgres, 24 Dec 2026:
 
 | Measure | Result |
 | --- | --- |
 | Engine (intents handled) | rules (40) |
 | Task success | 40 of 40 (100%) |
 | Intents with a constraint violation | 0 |
-| Average tool calls per task | 3.6 |
-| First reply latency, median | 41 ms |
-| First reply latency, 95th percentile | 50 ms |
+| Average tool calls per task | 3.7 |
+| First reply latency, median | 45 ms |
+| First reply latency, 95th percentile | 79 ms |
 | Average tokens per task | 0 in, 0 out |
 | Average cost per task | $0 (no model calls) |
 <!-- eval:end -->
 
-**Read these numbers with care.** They are for the built-in rule planner with no language model, on a local machine. The planner was written with these 40 sentences in view, and they contain only 13 different sentences, so 100% here says nothing about unseen wording. Results with a language model are not in yet. Run them with a key set, and the script saves a separate file per model in `evals/results/`.
+**Read these numbers with care.** They are for the built-in rule planner with no language model, on a local machine. The planner was written with these 40 sentences in view, and they contain only 13 different sentences, so 100% here says nothing about unseen wording. Trying about a dozen new phrasings found eight it handled badly, such as "a couple of idlis" and "never mind". All eight are fixed, and there are surely more like them. Results with a language model are not in yet. Run them with a key set, and the script saves a separate file per model in `evals/results/`.
 
 **One failure and what changed.** The first full run scored 39 of 40. Intent 34, "a dessert under 150" with a tree nut allergy in Hyderabad, got "I couldn't find Desserts" and a dead end. The dataset has no dessert restaurant in Hyderabad, and nothing else there was safe and under ₹150. Genie relaxed the price and the cuisine separately, but never both. It now does that as a last step, and says plainly that nothing fits under ₹150 before offering the closest dishes.
 

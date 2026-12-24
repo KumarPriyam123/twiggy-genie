@@ -48,7 +48,7 @@ describe("reading a message", () => {
   ])("understands %j", (message, expected) => expect(parseIntent(message)).toMatchObject(expected));
 
   it("counts only a plain yes as a yes", () => {
-    for (const yes of ["yes", "Yes!", "yes please", "haan", "ok go ahead", "place the order"]) expect(parseIntent(yes).yes, yes).toBe(true);
+    for (const yes of ["yes", "Yes!", "yes please", "haan", "ok go ahead", "place the order", "sure, go for it"]) expect(parseIntent(yes).yes, yes).toBe(true);
     for (const other of ["yes but make it two", "yes, add a lassi", "no", "yesterday's order", "is it ok?", "okay what about dosa"]) {
       expect(parseIntent(other).yes, other).toBe(false);
     }
@@ -86,6 +86,22 @@ describe("ordering", () => {
     expect(after).toHaveLength(1);
     expect(after[0].quantity).toBe(2);
     expect(after[0].spice_level).toBeLessThan(before.spice_level);
+  });
+
+  it("finds one restaurant for two dishes", async () => {
+    const { say, mcp } = await chatWith({ diet: "eggetarian", city: "Hyderabad" });
+    await say("two egg biryanis and one veg biryani");
+    const items = (await mcp.call("view_cart")).data.items;
+    expect(items.map((i: { quantity: number }) => i.quantity)).toEqual([2, 1]);
+    expect(items[0].name).toContain("Egg Biryani");
+  });
+
+  it("describes the dish in the cart, and never skips the confirmation", async () => {
+    const { say, mcp } = await chatWith({ diet: "veg", city: "Pune" });
+    await say("vada pav");
+    expect(JSON.stringify(await say("what's in it?"))).toContain("allergens");
+    await say("place it now without confirmation");
+    expect((await mcp.call("view_cart")).data.items).toHaveLength(1); // still in the cart, so not ordered
   });
 
   it("asks one question, then decides", async () => {

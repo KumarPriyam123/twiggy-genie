@@ -133,7 +133,7 @@ export async function runTurn({ user, mcp, message, state, emit }: TurnInput): P
     turn.say("No problem, I haven't ordered anything. Your cart is still here. What would you like to change?");
   } else if (intent.yes && !wasAsked && (await turn.cart()).items.length > 0) {
     await turn.preview(); // "yes" with nothing pending: show what they would be agreeing to
-  } else if (isVagueOrder(intent) && !wasAsked) {
+  } else if (isVagueOrder(intent) && !wasAsked && !wasPending) {
     turn.ask(clarifyingQuestion(turn));
   } else {
     if (providers().length > 0) {

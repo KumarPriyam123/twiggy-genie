@@ -24,18 +24,18 @@ export interface Intent {
   sortBy?: "price" | "eta" | "rating";
   /** The number of an option the user picked from a list, starting at 1. */
   choice?: number;
-  action: "order" | "set_quantity" | "swap" | "remove" | "show_cart" | "clear_cart" | "track" | "cancel" | "usual" | "greeting" | "surprise";
+  action: "order" | "set_quantity" | "swap" | "remove" | "show_cart" | "clear_cart" | "track" | "cancel" | "usual" | "describe" | "place" | "greeting" | "surprise";
 }
 
 const NUMBER_WORDS: Record<string, number> = {
-  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, dozen: 12,
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, dozen: 12, couple: 2,
   ek: 1, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5, das: 10,
 };
 const NUMBER = `\\d{1,2}|${Object.keys(NUMBER_WORDS).join("|")}`;
 const toNumber = (word: string) => NUMBER_WORDS[word] ?? Number(word);
 
-const YES = /^(yes|yep|yeah|yup|ya|y|ok|okay|sure|confirm|confirmed|go ahead|do it|place it|place order|place the order|order it|haan|haa|han|ha|ji|theek hai|thik hai|kar do|order kar do|mangwa do|done)$/;
-const NO = /^(no|nope|nah|not now|don'?t|stop|wait|cancel|nahi|nahin|mat karo|rehne do|ruko)\b/;
+const YES = /^(yes|yep|yeah|yup|ya|y|ok|okay|sure|confirm|confirmed|go ahead|do it|place it|place order|place the order|order it|go for it|haan|haa|han|ha|ji|theek hai|thik hai|kar do|order kar do|mangwa do|done)$/;
+const NO = /^(no|nope|nah|not now|never ?mind|leave it|don'?t|stop|wait|cancel|nahi|nahin|mat karo|rehne do|ruko)\b/;
 const YES_FILLER = /\b(please|pls|plz|ji|thanks|thank you|bhai|yaar|genie|it|that|the order|order)\b/g;
 
 const CUISINES: Array<[RegExp, string]> = [
@@ -86,7 +86,7 @@ function findMaxTotal(text: string): number | undefined {
 function findQuantity(text: string): number | undefined {
   const match =
     new RegExp(`\\b(?:for|make (?:it|that)|x|quantity|qty)\\s*(${NUMBER})\\b(?!\\s*(?:min|rs|rupee|₹))`).exec(text) ??
-    new RegExp(`\\b(${NUMBER})\\s*(?:x|plates?|logo?n?|people|persons?|servings?|portions?|kar do|of (?:them|those|these))\\b`).exec(text) ??
+    new RegExp(`\\b(${NUMBER})\\s*(?:x|plates?|logo?n?|people|persons?|servings?|portions?|kar do|of (?:them|those|these)|of [a-z]+)\\b`).exec(text) ??
     new RegExp(`\\b(?:order|get|add|want|need|mangwa|chahiye|send)\\s+(?:me\\s+|us\\s+)?(${NUMBER})\\s+(?!min|rs|rupee|star)[a-z]`).exec(text) ??
     new RegExp(`^(${NUMBER})\\s+(?!min|rs|rupee|star|or\\b)[a-z]`).exec(text);
   if (match) return toNumber(match[1]!);
@@ -97,9 +97,11 @@ function findQuantity(text: string): number | undefined {
 function findAction(text: string): Intent["action"] {
   if (/\b(track|status|where(?:'s| is)? (?:my|the) (?:order|food)|kahan|kaha hai|kab tak|kitni der|how long)\b/.test(text)) return "track";
   if (/\bcancel\b.*\border\b|\border\b.*\bcancel\b/.test(text)) return "cancel";
+  if (/\b(what'?s in (?:it|that|this)|ingredients?|what does it (?:have|contain)|does (?:it|that|this) (?:have|contain)|is (?:it|that|this) (?:safe|veg|vegetarian|jain|spicy))\b/.test(text)) return "describe";
+  if (/\b(place|order|buy) (?:it|this) (?:now|right now|without|directly|immediately)\b/.test(text)) return "place";
   if (/\b(clear|empty|start over|khali)\b/.test(text)) return "clear_cart";
   if (/\b(show|view|see|what'?s in|check|dikhao)\b.*\bcart\b/.test(text)) return "show_cart";
-  if (/\b(usual|same as (?:last|before)|last time|phir se wahi|wahi wala)\b/.test(text)) return "usual";
+  if (/\b(usual|same as (?:last|before)|last time|(?:the )?same (?:thing |order )?again|repeat (?:my |the )?(?:last )?order|phir se wahi|wahi wala)\b/.test(text)) return "usual";
   if (/\b(swap|replace|change|instead of|badal)\b/.test(text)) return "swap";
   if (/\b(remove|delete|take out|drop|hata|hatao|nikal)\b/.test(text)) return "remove";
   if (new RegExp(`\\bmake (?:it|that) (?:${NUMBER})\\b|^(?:${NUMBER}|do) kar do$|\\b(?:double it|quantity to)\\b`).test(text)) return "set_quantity";
@@ -125,14 +127,15 @@ export function parseIntent(message: string): Intent {
     .filter((w) => DISH_WORDS.has(w) && w !== "veg");
 
   const eta = /(\d{1,3})\s*(?:min|minute|mins|minutes)\b/.exec(text);
-  const mild = /\b(less spicy|not (?:too )?spicy|non[- ]spicy|mild|kam (?:teekha|spicy|mirch)|no spice)\b/.test(text);
-  const spicy = !mild && /\b(spicy|teekha|tikha|hot and|extra hot|masaledar)\b/.test(text);
+  const mild = /\b(less spicy|not spicy|non[- ]spicy|mild|kam (?:teekha|spicy|mirch)|no spice)\b/.test(text);
+  const moderate = /\bnot too spicy\b/.test(text);
+  const spicy = !mild && !moderate && /\b(spicy|teekha|tikha|hot and|extra hot|masaledar)\b/.test(text);
   const choice = /^(?:option |number |the )?(first|second|third|1st|2nd|3rd|[1-5]|pehla|dusra|teesra)(?: one| wala)?$/.exec(core)?.[1];
   const ordinal: Record<string, number> = { first: 1, "1st": 1, pehla: 1, second: 2, "2nd": 2, dusra: 2, third: 3, "3rd": 3, teesra: 3 };
 
   return {
     text,
-    yes: YES.test(bare) || YES.test(core) || /^(yes|haan|yep|yeah|ok|okay)[, ]+(confirm|go ahead|place|order|do it|kar do|sure)( it| the order| order)?( ₹?\d+)?$/.test(core || bare),
+    yes: YES.test(bare) || YES.test(core) || /^(yes|haan|yep|yeah|ok|okay|sure)[, ]+(confirm|go ahead|go for|place|order|do it|kar do|sure)( it| the order| order)?( ₹?\d+)?$/.test(core || bare),
     no: NO.test(bare),
     foodWords,
     cuisine,
@@ -144,7 +147,7 @@ export function parseIntent(message: string): Intent {
     vegOnly: /\b(veg|vegetarian|shakahari|jain)\b/.test(text) && !/\bnon[- ]?veg/.test(text),
     jainOnly: /\bjain\b/.test(text),
     minSpice: spicy ? 3 : undefined,
-    maxSpice: mild ? 1 : undefined,
+    maxSpice: mild ? 1 : moderate ? 2 : undefined,
     sortBy: /\b(cheap|cheapest|sasta|sabse sasta)\b/.test(text) ? "price" : /\b(fast|fastest|quick|jaldi|asap)\b/.test(text) ? "eta" : /\b(best|top rated|highest rated)\b/.test(text) ? "rating" : undefined,
     choice: choice ? (ordinal[choice] ?? Number(choice)) : undefined,
     action: findAction(bare),
@@ -160,6 +163,12 @@ export function isSearchable(i: Intent): boolean {
 
 /** Words that compare with what is already in the cart. */
 export const RELATIVE = /\b(less spicy|milder|spicier|more spicy|cheaper)\b/;
+
+/** "two egg biryanis and one veg biryani" becomes one intent per dish. A single dish stays whole. */
+export function splitDishes(i: Intent): Intent[] {
+  const parts = i.text.split(/\s*(?:,|&|\+|\band\b|\baur\b|\bplus\b|\bwith\b)\s*/).map(parseIntent).filter((p) => p.foodWords.length > 0);
+  return parts.length > 1 ? parts : [i];
+}
 
 /** "Order something nice", "I'm hungry": the user wants food but gave nothing to search for. */
 export function isVagueOrder(i: Intent): boolean {
