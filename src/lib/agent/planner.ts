@@ -9,10 +9,10 @@ import { suggestionFor } from "./suggestions";
 import type { Turn } from "./turn";
 import type { DishOption } from "./types";
 
-type Found = DishOption & { rating: number; eta_minutes: number; spice_level: number };
+type Found = DishOption & { cuisine: string; rating: number; eta_minutes: number; spice_level: number };
 
 const flatten = (result: SearchResult): Found[] =>
-  result.restaurants.flatMap((r) => r.matching_dishes.map((d) => ({ ...d, restaurant: r.name })));
+  result.restaurants.flatMap((r) => r.matching_dishes.map((d) => ({ ...d, restaurant: r.name, cuisine: r.cuisine })));
 
 /** Highest rated, but a small rating gain is not worth a much higher price or a long wait. */
 const value = (d: Found) => d.rating * 100 - d.price * 0.3 - d.eta_minutes;
@@ -32,7 +32,10 @@ function variety(found: Found[], count = 3): DishOption[] {
 async function search(turn: Turn, filters: SearchFilters): Promise<{ found: Found[]; result: SearchResult }> {
   const { data } = await turn.call("search_restaurants", { limit: 10, ...filters });
   const result = data as SearchResult;
-  return { found: flatten(result), result };
+  const found = flatten(result);
+  // Someone who asked for "food" without naming any wants a meal, not a sweet.
+  const meals = filters.query || filters.cuisine || filters.restaurant_id ? found : found.filter((d) => d.cuisine !== "Desserts");
+  return { found: meals.length ? meals : found, result };
 }
 
 function filtersFrom(intent: Intent): SearchFilters {
@@ -97,6 +100,7 @@ async function orderFood(turn: Turn, intent: Intent): Promise<void> {
     [intent.minSpice ?? intent.maxSpice, `no ${wanted} at that spice level`, { ...budgeted, min_spice: undefined, max_spice: undefined }],
     ...intent.foodWords.map((word): [unknown, string, SearchFilters] => [intent.foodWords.length > 1, `no ${wanted}`, { ...budgeted, query: word }]),
     [true, `no ${wanted}`, { ...budgeted, query: undefined, cuisine: undefined }],
+    [firmLimit, `nothing under ₹${firmLimit}`, { ...filters, query: undefined, cuisine: undefined, sort_by: "price" }],
   ];
   for (const [applies, missing, relaxed] of relaxations) {
     if (!applies) continue;

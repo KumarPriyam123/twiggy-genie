@@ -7,6 +7,7 @@ import type { ConversationState, DishOption, GenieEvent } from "./types";
 
 /** One line for the tool trace, so a person can follow what Genie did without reading JSON. */
 function summarise(name: string, { ok, data }: ToolResult): string {
+  if (data.error?.code === "SECOND_CONFIRMATION_REQUIRED") return `Not ordered yet. ${data.error.reasons.join(" and ")}, so it needs a second yes`;
   if (!ok) return data.error?.message ?? "Failed";
   switch (name) {
     case "search_restaurants":

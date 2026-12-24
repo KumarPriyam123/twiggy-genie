@@ -155,7 +155,7 @@ export async function runTurn({ user, mcp, message, state, emit }: TurnInput): P
   if (wasAsked) state.asked = false;
   state.messages.push({ role: "assistant", text: turn.reply });
   state.messages = state.messages.slice(-40);
-  emit({ type: "done", engine, inputTokens: totals.input, outputTokens: totals.output, ms: Date.now() - turn.startedAt });
+  emit({ type: "done", awaitingYes: state.pending !== undefined, engine, inputTokens: totals.input, outputTokens: totals.output, ms: Date.now() - turn.startedAt });
 }
 
 export async function loadConversation(userId: string, id?: string): Promise<{ id: string; state: ConversationState }> {

@@ -45,30 +45,29 @@ async function openEmbedded(dataDir?: string): Promise<Database> {
   };
 }
 
-const read = (file: string) => readFile(path.join(process.cwd(), file), "utf8");
+const read = (file: string) => readFile(path.join(/*turbopackIgnore: true*/ process.cwd(), file), "utf8");
 
 /** Creates the tables and loads the dataset. Does nothing if the dishes are already there. */
 export async function setupDatabase(db: Database): Promise<void> {
   const [table] = await db.query<{ exists: boolean }>("SELECT to_regclass('conversations') IS NOT NULL AS exists");
-  if (!table?.exists) {
-    for (const statement of (await read("db/schema.sql")).split(/;\s*$/m)) {
-      if (statement.trim()) await db.query(statement);
-    }
+  if (table?.exists) {
+    const [loaded] = await db.query<{ yes: boolean }>("SELECT EXISTS (SELECT 1 FROM dishes) AS yes");
+    if (loaded?.yes) return;
   }
 
-  const [count] = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM dishes");
-  if (count && count.n > 0) return;
-
   await db.transaction(async (tx) => {
-    // json_populate_recordset maps the dataset's keys onto columns of the same name.
-    await tx.query(
-      "INSERT INTO restaurants SELECT * FROM jsonb_populate_recordset(NULL::restaurants, $1::jsonb) ON CONFLICT DO NOTHING",
-      [await read("data/restaurants.json")],
-    );
-    await tx.query(
-      "INSERT INTO dishes SELECT * FROM jsonb_populate_recordset(NULL::dishes, $1::jsonb) ON CONFLICT DO NOTHING",
-      [await read("data/dishes.json")],
-    );
+    // Several serverless instances can start at once. The lock lets one do the work while the rest wait.
+    await tx.query("SELECT pg_advisory_xact_lock(727274)");
+    for (const statement of (await read("db/schema.sql")).split(/;\s*$/m)) {
+      if (statement.trim()) await tx.query(statement);
+    }
+    // jsonb_populate_recordset maps the dataset's keys onto columns of the same name.
+    for (const name of ["restaurants", "dishes"]) {
+      await tx.query(
+        `INSERT INTO ${name} SELECT * FROM jsonb_populate_recordset(NULL::${name}, $1::jsonb) ON CONFLICT DO NOTHING`,
+        [await read(`data/${name}.json`)],
+      );
+    }
   });
 }
 
@@ -77,7 +76,7 @@ async function connect(): Promise<Database> {
   if (!url && process.env.VERCEL) throw new Error("DATABASE_URL is not set. Serverless hosting needs a real Postgres.");
   const db = url
     ? await openPostgres(url)
-    : await openEmbedded(process.env.NODE_ENV === "test" ? undefined : path.join(process.cwd(), ".data/pg"));
+    : await openEmbedded(process.env.NODE_ENV === "test" ? undefined : path.join(/*turbopackIgnore: true*/ process.cwd(), ".data/pg"));
   await setupDatabase(db);
   return db;
 }
