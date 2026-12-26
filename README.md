@@ -1,5 +1,7 @@
 # Twiggy Genie
 
+**Live:** https://twiggy-genie-silk-mu.vercel.app (MCP endpoint: `/mcp`)
+
 Order food by asking, from Twiggy's own chat or from any assistant that speaks MCP. Built for India AI Open, Round 2 (AI Engineer, Build).
 
 Three pieces in one Next.js app:
@@ -103,23 +105,34 @@ The REST API uses the same functions and the same token: `GET /api/restaurants`,
 `npm run eval` plays all 40 sample intents against a running server over HTTP, each with a fresh user, including saying "yes" where an order is expected. The grader checks every cart against the raw dataset files, so it does not trust the app's own claim that a dish is safe.
 
 <!-- eval:start -->
-Rule planner, local production build, embedded Postgres, 24 Dec 2026:
+Measured on 26 Dec 2026:
 
-| Measure | Result |
-| --- | --- |
-| Engine (intents handled) | rules (40) |
-| Task success | 40 of 40 (100%) |
-| Intents with a constraint violation | 0 |
-| Average tool calls per task | 3.7 |
-| First reply latency, median | 45 ms |
-| First reply latency, 95th percentile | 79 ms |
-| Average tokens per task | 0 in, 0 out |
-| Average cost per task | $0 (no model calls) |
+| Measure | Gemini 3.5 Flash-Lite, live site, first 25 intents | Rule planner only, local build, all 40 intents |
+| --- | --- | --- |
+| Task success | 25 of 25 (100%) | 40 of 40 (100%) |
+| Intents with a constraint violation | 0 | 0 |
+| Average tool calls per task | 4.2 | 3.7 |
+| First reply latency, median | 2029 ms | 32 ms |
+| First reply latency, 95th percentile | 7914 ms | 81 ms |
+| Average tokens per task | 5828 in, 71 out | none |
+| Average cost per task | about $0.002 at paid prices ($0.30 in, $2.50 out per million), $0 on the free tier | $0 |
 <!-- eval:end -->
 
-**Read these numbers with care.** They are for the built-in rule planner with no language model, on a local machine. The planner was written with these 40 sentences in view, and they contain only 13 different sentences, so 100% here says nothing about unseen wording. Trying about a dozen new phrasings found eight it handled badly, such as "a couple of idlis" and "never mind". All eight are fixed, and there are surely more like them. Results with a language model are not in yet. Run them with a key set, and the script saves a separate file per model in `evals/results/`.
+In the Gemini run, by the wording of the replies, Gemini wrote about 16 of the 25 first replies alone. The rule planner stepped in for 8, and one vague request was handled in code. The engine line in the saved result file overstates Gemini's share, because the script then recorded a later message's engine. That is fixed for future runs.
 
-**One failure and what changed.** The first full run scored 39 of 40. Intent 34, "a dessert under 150" with a tree nut allergy in Hyderabad, got "I couldn't find Desserts" and a dead end. The dataset has no dessert restaurant in Hyderabad, and nothing else there was safe and under ₹150. Genie relaxed the price and the cuisine separately, but never both. It now does that as a last step, and says plainly that nothing fits under ₹150 before offering the closest dishes.
+**Read these numbers with care.** The 40 intents contain only 13 different sentences, and both the planner and the fixes below were written with them in view, so 100% says little about unseen wording. Trying about a dozen new phrasings on the rule planner found eight it handled badly, such as "a couple of idlis" and "never mind". All eight are fixed, and there are surely more like them.
+
+**What three Gemini runs found.**
+
+| Run | Passed | What was wrong | What changed |
+| --- | --- | --- | --- |
+| 1 | 24 of 25 | One empty reply after 8 tool calls. 8 English requests got partly Hinglish replies, and "chicken biryani" became a Chicken Kathi Roll from Biryani Express, though the grader passed those | The planner answers if the model runs out of steps. Code tells the model which language to use. Restaurant names no longer count as dish names. The grader now fails empty and Hinglish replies |
+| 2 | 22 of 25 | Three dead ends offered no dish with a price. Three replies that passed offered dishes and prices that do not exist, such as "Mutton Sukka (₹380)" | After an empty search, the model's text is checked against what the tools returned. If it is not backed by a real dish and price, the planner answers |
+| 3 | 25 of 25 | One model timeout made a reply take 21 seconds | Not fixed yet |
+
+The free Gemini tier answered 429 a few times in runs 1 and 2. The planner takes over when that happens.
+
+**An earlier failure, with the rule planner.** The first full run scored 39 of 40. Intent 34, "a dessert under 150" with a tree nut allergy in Hyderabad, got "I couldn't find Desserts" and a dead end. The dataset has no dessert restaurant in Hyderabad, and nothing else there was safe and under ₹150. Genie relaxed the price and the cuisine separately, but never both. It now does that as a last step, and says plainly that nothing fits under ₹150 before offering the closest dishes.
 
 ## Feature status
 
@@ -128,9 +141,9 @@ Rule planner, local production build, embedded Postgres, 24 Dec 2026:
 | M1 Auth and profile | Done. scrypt passwords, hashed tokens, per-user carts and orders |
 | M2 Commerce API | Done. Filters, ETA, lifecycle simulator, closed-restaurant rule |
 | M3 MCP server | Done. Tested with the official client and MCP Inspector |
-| M4 Genie agent | Done with the rule planner. The model loop is tested against a scripted model only, so far |
+| M4 Genie agent | Done. Runs on Gemini on the live site, with the rule planner as a fallback |
 | M5 Guardrails in code | Done. See ARCHITECTURE.md |
-| M6 Evals | Done for the rule planner, 40 of 40 intents. Model run pending |
+| M6 Evals | Done. 25 intents with Gemini on the live site, all 40 with the rule planner |
 | G1 Streaming and tool trace | Done |
 | G2 Preference memory | Done, as "my usual" |
 | G3 Live tracking in chat | Done, over SSE |

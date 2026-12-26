@@ -88,7 +88,7 @@ class Customer {
       if (e.type === "done") {
         this.tokensIn += e.inputTokens;
         this.tokensOut += e.outputTokens;
-        if (!this.engine || e.engine !== "rules") this.engine = e.engine;
+        this.engine ||= e.engine; // the engine behind the first reply, which is the one being graded
       }
     }
     return { reply, previewTotal, ms: Date.now() - started };
