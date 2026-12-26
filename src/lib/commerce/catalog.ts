@@ -149,15 +149,18 @@ export async function searchRestaurants(user: User, filters: SearchFilters): Pro
   const dishes = await db.query<Dish>("SELECT * FROM dishes WHERE restaurant_id = ANY($1)", [inScope.map((r) => r.id)]);
 
   const byId = new Map(inScope.map((r) => [r.id, r]));
+  // A dish or cuisine name wins. Restaurant names count only when nothing else fits, and only as a whole,
+  // or "chicken biryani" would find the Chicken Kathi Roll at Biryani Express.
+  const has = (text: string) => ((haystack) => words.every((w) => haystack.includes(w)))(searchWords(text));
+  const byDish = dishes.filter((d) => has(`${d.name} ${byId.get(d.restaurant_id)!.cuisine}`));
+  const matching = byDish.length ? byDish : dishes.filter((d) => has(byId.get(d.restaurant_id)!.name));
   const matches = new Map<string, DishView[]>();
   const hiddenReasons = new Set<string>();
   let hidden = 0;
   let total = 0;
 
-  for (const dish of dishes) {
+  for (const dish of matching) {
     const restaurant = byId.get(dish.restaurant_id)!;
-    const haystack = searchWords(`${dish.name} ${restaurant.cuisine} ${restaurant.name}`);
-    if (!words.every((w) => haystack.includes(w))) continue;
     if (filters.veg_only && dish.veg_type !== "veg") continue;
     if (filters.jain_only && !(dish.veg_type === "veg" && dish.jain_friendly)) continue;
     if (filters.max_price !== undefined && dish.price > filters.max_price) continue;
@@ -182,7 +185,9 @@ export async function searchRestaurants(user: User, filters: SearchFilters): Pro
     .slice(0, filters.limit ?? 5);
 
   let note = `${total} safe dishes match in ${user.city}.`;
-  if (total === 0 && hidden > 0) {
+  if (total > 0 && !byDish.length) {
+    note = `No dish or cuisine in ${user.city} is called "${filters.query}". These are from restaurants with that name, so say so before suggesting one.`;
+  } else if (total === 0 && hidden > 0) {
     note = `Every match was hidden because it ${[...hiddenReasons].join(" or ")}. Do not order it. Offer the user a different dish.`;
   } else if (total === 0) {
     note = `Nothing in ${user.city} matches. Relax one filter, and tell the user which one you relaxed.`;

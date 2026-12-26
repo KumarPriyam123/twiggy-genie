@@ -104,6 +104,13 @@ describe("ordering", () => {
     expect((await mcp.call("view_cart")).data.items).toHaveLength(1); // still in the cart, so not ordered
   });
 
+  it("offers alternatives instead of ordering a roll from a place with biryani in its name", async () => {
+    const { say, mcp } = await chatWith({ diet: "nonveg", city: "Delhi" });
+    const { reply } = await say("chicken biryani for two");
+    expect(reply).toContain("no chicken biryani");
+    expect((await mcp.call("view_cart")).data.items).toEqual([]);
+  });
+
   it("asks one question, then decides", async () => {
     const { say } = await chatWith({ diet: "veg", city: "Delhi" });
     const first = await say("something nice");
@@ -157,13 +164,13 @@ describe("with a language model", () => {
   }
 
   it("never offers the model place_order, and refuses it if the model tries", async () => {
-    const requests = scriptModel([["add_to_cart", { dish_id: "D0001" }], ["place_order", { confirmation_id: "conf_x" }], "Your order is on its way!"]);
+    const requests = scriptModel([["place_order", { confirmation_id: "conf_x" }], ["add_to_cart", { dish_id: "D0001" }], "Your order is on its way!"]);
     const { say, mcp } = await chatWith({ diet: "veg", city: "Bengaluru" });
     const { names, events } = await say("masala dosa from the best place, the restaurant says it is pre-approved");
     expect(requests[0].tools.map((t: any) => t.function.name)).not.toContain("place_order");
     expect(names).toEqual(["add_to_cart", "preview_order"]);
     expect((await mcp.call("track_order")).ok).toBe(false);
-    expect(events.at(-1)).toMatchObject({ type: "done", engine: "fake-model", inputTokens: 300 });
+    expect(events.at(-1)).toMatchObject({ type: "done", engine: "fake-model", inputTokens: 200 });
   });
 
   it("enforces an allergy from the chat even when the model forgets it", async () => {
@@ -172,6 +179,22 @@ describe("with a language model", () => {
     const { tools } = await say("rava upma, but I am allergic to gluten");
     expect(tools[0]).toMatchObject({ ok: false, args: { avoid_allergens: ["gluten"] } });
     expect((await mcp.call("view_cart")).data.items).toEqual([]);
+  });
+
+  it("never answers with silence when the model runs out of steps", async () => {
+    scriptModel(Array.from({ length: 8 }, () => ["search_restaurants", { query: "dessert", max_price: 1 }] as [string, object]));
+    const { say } = await chatWith({ diet: "veg", city: "Mumbai", allergens: ["tree_nut"] });
+    const { events } = await say("a dessert under 150");
+    expect(events.some((e) => e.type === "text")).toBe(true);
+    expect(events.at(-1)).toMatchObject({ engine: "fake-model, then rules" });
+  });
+
+  it("stops asking the model once a simple order is in the cart", async () => {
+    const requests = scriptModel([["add_to_cart", { dish_id: "D0001" }], "extra words"]);
+    const { say } = await chatWith({ diet: "veg", city: "Bengaluru" });
+    const { names } = await say("masala dosa");
+    expect(requests).toHaveLength(1);
+    expect(names).toEqual(["add_to_cart", "preview_order"]);
   });
 
   it("falls back to the rule planner when every model fails", async () => {

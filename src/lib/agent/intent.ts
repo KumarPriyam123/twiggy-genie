@@ -175,6 +175,11 @@ export function isVagueOrder(i: Intent): boolean {
   return i.action === "order" && !isSearchable(i) && !RELATIVE.test(i.text) && /\b(something|some food|hungry|order|eat|food|lunch|dinner|breakfast|snack|nice|good|tasty|khana|bhook|kuch)\b/.test(i.text);
 }
 
+/** One new dish and nothing else, so the first dish added finishes the job. */
+export function isSimpleOrder(i: Intent): boolean {
+  return i.action === "order" && !RELATIVE.test(i.text) && splitDishes(i).length === 1 && !/\b(and|aur|plus|also)\b/.test(i.text);
+}
+
 export function isHinglish(text: string): boolean {
   return /\b(mujhe|chahiye|mangwa|karo|kar do|kuch|teekha|haan|nahi|bhai|khana|bhook|bina|andar|dikhao|kahan|aur|wala|hai)\b/i.test(text);
 }

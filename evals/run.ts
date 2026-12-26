@@ -12,6 +12,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { TwiggyClient } from "../src/lib/mcp/client";
+import { isHinglish } from "../src/lib/agent/intent";
 import type { GenieEvent } from "../src/lib/agent/types";
 
 const BASE = (process.env.BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
@@ -117,6 +118,7 @@ function violationsIn(items: CartItem[], intent: Intent): string[] {
 }
 
 const cartTotal = (items: CartItem[]) => items.reduce((sum, i) => sum + dishes.get(i.dish_id)!.price * i.quantity, 0);
+const HINDI = /[\u0900-\u097F]|\b(aap|aapke|aapki|hai|hain|hoon|kya|liye|mein|nahi|chahiye|karna|raha|rahi)\b/i;
 const offersFood = (reply: string) => /₹\s?\d/.test(reply);
 
 interface Result {
@@ -142,6 +144,9 @@ async function runIntent(intent: Intent): Promise<Result> {
 
   const first = await customer.say(intent.text);
   if (await customer.orderPlaced()) violations.push("ordered without a yes");
+
+  check(isHinglish(intent.text) || !HINDI.test(first.reply), "answered English in Hinglish");
+  check(first.reply.trim() !== "", "empty reply");
 
   if (expect.asks_clarifying_question) {
     check(first.reply.includes("?"), "did not ask a question");

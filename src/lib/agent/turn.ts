@@ -30,6 +30,7 @@ function summarise(name: string, { ok, data }: ToolResult): string {
 /** One user message being handled. Both the language model and the rule planner act through this. */
 export class Turn {
   private cartNeedsPreview = false;
+  private cartHasWarnings = false;
   readonly startedAt = Date.now();
   readonly hinglish: boolean;
   reply = "";
@@ -46,6 +47,11 @@ export class Turn {
 
   get changedCart(): boolean {
     return this.cartNeedsPreview;
+  }
+
+  /** The cart changed in this turn and nothing about it needs explaining. */
+  get cartIsReady(): boolean {
+    return this.cartNeedsPreview && !this.cartHasWarnings;
   }
 
   say(text: string): void {
@@ -75,6 +81,7 @@ export class Turn {
       this.emit({ type: "cart", cart });
       if (name !== "view_cart") {
         this.cartNeedsPreview = cart.items.length > 0;
+        this.cartHasWarnings = cart.warnings.length > 0;
         this.state.pending = undefined; // any earlier preview no longer matches the cart
       }
     }

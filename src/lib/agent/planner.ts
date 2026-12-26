@@ -14,6 +14,8 @@ type Found = DishOption & { cuisine: string; rating: number; eta_minutes: number
 const flatten = (result: SearchResult): Found[] =>
   result.restaurants.flatMap((r) => r.matching_dishes.map((d) => ({ ...d, restaurant: r.name, cuisine: r.cuisine })));
 
+const SNACKS = /\b(pani puri|bhel puri|vada pav|dabeli|medu vada|sprouts chaat|chikki)\b/i;
+
 /** Highest rated, but a small rating gain is not worth a much higher price or a long wait. */
 const value = (d: Found) => d.rating * 100 - d.price * 0.3 - d.eta_minutes;
 const best = (found: Found[], sorted: boolean) => (sorted ? found[0] : [...found].sort((a, b) => value(b) - value(a))[0]);
@@ -98,7 +100,14 @@ async function orderFood(turn: Turn, intent: Intent): Promise<void> {
 
   let { found, result } = await search(turn, { ...filters, max_price: perDish(preferred) });
   if (!found.length && !firmLimit && preferred) ({ found, result } = await search(turn, filters));
-  const pick = best(found, Boolean(filters.sort_by));
+  // A restaurant called Biryani Express is not a biryani. Offer its food, but do not order it unasked.
+  const named = (d: Found) => !intent.foodWords.length || intent.foodWords.some((w) => `${d.name} ${d.cuisine}`.toLowerCase().includes(w));
+  let choices = found.filter(named);
+  if (/\b(lunch|dinner|meal)\b/.test(intent.text) && !intent.foodWords.length && !intent.cuisine) {
+    const meals = choices.filter((d) => !SNACKS.test(d.name));
+    if (meals.length) choices = meals;
+  }
+  const pick = best(choices, Boolean(filters.sort_by));
   if (pick) return addAndExplain(turn, pick, quantity);
 
   const wanted = intent.foodWords.join(" ") || intent.cuisine || "that";
