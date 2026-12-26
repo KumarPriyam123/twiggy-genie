@@ -189,6 +189,15 @@ describe("with a language model", () => {
     expect(events.at(-1)).toMatchObject({ engine: "fake-model, then rules" });
   });
 
+  it("replaces dishes and prices the model made up with real ones", async () => {
+    scriptModel([["search_restaurants", { query: "prawn curry" }], "It was hidden for your allergy. Would you like Mutton Sukka (₹380) instead?"]);
+    const { say } = await chatWith({ diet: "nonveg", city: "Mumbai", allergens: ["shellfish"] });
+    const { reply, events } = await say("I want prawn curry");
+    expect(reply).not.toContain("Mutton Sukka");
+    expect(reply).toContain("These are safe for you");
+    expect(events.at(-1)).toMatchObject({ engine: "fake-model, then rules" });
+  });
+
   it("stops asking the model once a simple order is in the cart", async () => {
     const requests = scriptModel([["add_to_cart", { dish_id: "D0001" }], "extra words"]);
     const { say } = await chatWith({ diet: "veg", city: "Bengaluru" });

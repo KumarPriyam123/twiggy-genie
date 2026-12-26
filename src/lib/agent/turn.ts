@@ -1,6 +1,7 @@
 import type { User } from "../auth";
 import type { Preview } from "../commerce/orders";
 import type { Cart } from "../commerce/cart";
+import type { DishView } from "../commerce/catalog";
 import type { ToolResult, TwiggyClient } from "../mcp/client";
 import { isHinglish, type Intent } from "./intent";
 import type { ConversationState, DishOption, GenieEvent } from "./types";
@@ -31,6 +32,10 @@ function summarise(name: string, { ok, data }: ToolResult): string {
 export class Turn {
   private cartNeedsPreview = false;
   private cartHasWarnings = false;
+  /** What the tools showed in this turn. A model may only quote dishes and prices from here. */
+  private readonly dishesSeen = new Set<string>();
+  private readonly pricesSeen = new Set<number>();
+  private hitDeadEnd = false;
   readonly startedAt = Date.now();
   readonly hinglish: boolean;
   reply = "";
@@ -54,6 +59,36 @@ export class Turn {
     return this.cartNeedsPreview && !this.cartHasWarnings;
   }
 
+  /** Text can be shown as the model writes it only when there are real dishes to talk about and no dead end to explain. */
+  get canStreamModel(): boolean {
+    return this.dishesSeen.size > 0 && !this.hitDeadEnd;
+  }
+
+  /** False when the model quotes a price no tool returned, or answers a dead end without a real dish and its price. */
+  isGrounded(text: string): boolean {
+    const quoted = [...text.matchAll(/₹\s?([\d,]+)/g)].map((m) => Number(m[1]!.replace(/,/g, "")));
+    const fromUser = [...this.intent.text.matchAll(/\d+/g)].map((m) => Number(m[0]));
+    const known = new Set([...this.pricesSeen, ...fromUser, this.user.budget, this.state.maxTotal]);
+    if (!quoted.every((price) => known.has(price))) return false;
+    if (!this.hitDeadEnd || this.cartNeedsPreview) return true;
+    return quoted.length > 0 && [...this.dishesSeen].some((name) => text.toLowerCase().includes(name));
+  }
+
+  private remember(name: string, data: ToolResult["data"]): void {
+    if (name === "search_restaurants" && data.total_matching_dishes === 0) this.hitDeadEnd = true;
+    const found = [
+      ...(data.restaurants ?? []).flatMap((r: { matching_dishes: DishView[] }) => r.matching_dishes),
+      ...(data.dishes ?? []).filter((d: DishView) => d.safe_for_you),
+    ] as DishView[];
+    for (const dish of found) {
+      this.dishesSeen.add(dish.name.toLowerCase().replace(/ \(.*\)$/, ""));
+      this.pricesSeen.add(dish.price);
+    }
+    for (const item of data.items ?? []) this.pricesSeen.add(item.unit_price).add(item.line_total);
+    for (const usual of data.usuals ?? []) this.pricesSeen.add(usual.price);
+    if (typeof data.total === "number") this.pricesSeen.add(data.total);
+  }
+
   say(text: string): void {
     const chunk = this.reply && !/\s$/.test(this.reply) ? `\n\n${text}` : text;
     this.stream(chunk);
@@ -74,6 +109,7 @@ export class Turn {
 
     const started = Date.now();
     const result = await this.mcp.call(name, enforced);
+    if (result.ok) this.remember(name, result.data);
     this.emit({ type: "tool", name, args: enforced, ok: result.ok, summary: summarise(name, result), ms: Date.now() - started });
 
     if (result.ok && ["add_to_cart", "update_cart", "view_cart"].includes(name)) {

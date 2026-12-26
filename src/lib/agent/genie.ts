@@ -43,16 +43,22 @@ async function runModel(turn: Turn, mcp: TwiggyClient, totals: { input: number; 
   let model = "";
   for (let step = 0; step < MAX_STEPS; step++) {
     const stream = chat(messages, tools);
+    const live = turn.canStreamModel;
     let next = await stream.next();
     while (!next.done) {
-      turn.stream(next.value);
+      if (live) turn.stream(next.value);
       next = await stream.next();
     }
     const reply = next.value;
     model = reply.model;
     totals.input += reply.usage.input;
     totals.output += reply.usage.output;
-    if (reply.toolCalls.length === 0) return model;
+    if (reply.toolCalls.length === 0) {
+      if (live) return model;
+      if (turn.isGrounded(reply.text)) turn.say(reply.text);
+      else if (!turn.changedCart) return planInstead(turn, model); // it made up a dish or a price, or offered nothing real
+      return model;
+    }
 
     messages.push({ role: "assistant", content: reply.text || null, tool_calls: reply.toolCalls });
     for (const call of reply.toolCalls) {
@@ -69,11 +75,12 @@ async function runModel(turn: Turn, mcp: TwiggyClient, totals: { input: number; 
   }
 
   // The model used all its steps without an answer. Silence is the worst reply, so the planner takes over.
-  if (!turn.changedCart && !turn.reply) {
-    await plan(turn);
-    return `${model}, then rules`;
-  }
-  return model;
+  return turn.changedCart || turn.reply ? model : planInstead(turn, model);
+}
+
+async function planInstead(turn: Turn, model: string): Promise<string> {
+  await plan(turn);
+  return `${model}, then rules`;
 }
 
 /** Runs only after the user's own message was a plain yes to a preview they were shown. */

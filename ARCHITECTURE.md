@@ -86,6 +86,7 @@ If a turn changed the cart, code always shows a preview at the end. Its items an
 | Incomplete dataset | "Fish Fry" lists no allergens, so dish names are checked too. For an allergen with no data, the cart warns instead of claiming safety |
 | Overspending | A second confirmation above ₹2,000 or over the limit |
 | Injected descriptions | Text aimed at assistants is withheld. If some gets through, no tool sets an address or a price, and ordering still needs the confirmation |
+| A model making up dishes or prices | After a search finds nothing, its text is checked against what the tools returned this turn. If it quotes a price no tool gave, or no real dish, the rule planner answers instead |
 | Double orders | Row lock per user, single-use id, unique constraint |
 
 ## Trade-offs

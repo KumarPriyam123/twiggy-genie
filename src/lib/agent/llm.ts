@@ -61,7 +61,7 @@ async function* streamFrom(provider: Provider, messages: ChatMessage[], tools: u
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${provider.key}` },
     body: JSON.stringify({ model: provider.model, messages, tools, stream: true, stream_options: { include_usage: true }, temperature: 0.2 }),
   });
-  if (!response.ok || !response.body) throw new Error(`${provider.model} answered ${response.status}: ${(await response.text()).slice(0, 200)}`);
+  if (!response.ok || !response.body) throw new Error(`${provider.model} answered ${response.status}: ${(await response.text()).slice(0, 800)}`);
 
   const reply: Reply = { text: "", toolCalls: [], usage: { input: 0, output: 0 }, model: provider.model };
   for await (const data of sseData(response.body)) {
@@ -88,7 +88,7 @@ async function* streamFrom(provider: Provider, messages: ChatMessage[], tools: u
 
 export class AllProvidersFailed extends Error {}
 
-const TIMEOUT_MS = 25_000;
+const TIMEOUT_MS = 15_000;
 
 /** Yields text as it arrives and returns the full reply. Moves to the next provider only if nothing was shown yet. */
 export async function* chat(messages: ChatMessage[], tools: unknown[]): AsyncGenerator<string, Reply> {
