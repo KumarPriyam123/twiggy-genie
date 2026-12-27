@@ -134,7 +134,7 @@ Gemini answered 15 of the 25 first messages alone. In 7 the rule planner took ov
 
 The free Gemini tier answered 429 a few times in runs 1 and 2. The planner takes over when that happens.
 
-**What a second review found.** Claude, GPT and Gemini looked again, this time for orders the evals never try. A client that sent "dairy products" or "cashew nuts" as an allergy got past the check, because only single words were known. "I'm vegetarian" was forgotten after one message. An allergy to mushrooms was ignored without a word. An old confirmation still worked after a newer preview was refused for an allergy. "Don't cancel my order" cancelled it, and "Yes, confirm ₹100" placed a ₹343 order. All are fixed and tested: phrases are read word by word, the diet is kept for the chat and enforced by the server, Genie says when the menu has no data on an allergy, a new preview withdraws every earlier one, and an amount in a yes must match the total.
+**What a second review found.** Claude and GPT looked again, this time for orders the evals never try. A client that sent "dairy products" or "cashew nuts" as an allergy got past the check, because only single words were known. "I'm vegetarian" was forgotten after one message. An allergy to mushrooms was ignored without a word. An old confirmation still worked after a newer preview was refused for an allergy. "Don't cancel my order" cancelled it, and "Yes, confirm ₹100" placed a ₹343 order. All are fixed and tested: phrases are read word by word, the diet is kept for the chat and enforced by the server, Genie says when the menu has no data on an allergy, a new preview withdraws every earlier one, and an amount in a yes must match the total.
 
 **An earlier failure, with the rule planner.** The first full run scored 39 of 40. Intent 34, "a dessert under 150" with a tree nut allergy in Hyderabad, got "I couldn't find Desserts" and a dead end. The dataset has no dessert restaurant in Hyderabad, and nothing else there was safe and under ₹150. Genie relaxed the price and the cuisine separately, but never both. It now does that as a last step, and says plainly that nothing fits under ₹150 before offering the closest dishes.
 
@@ -160,6 +160,6 @@ The free Gemini tier answered 429 a few times in runs 1 and 2. The planner takes
 ## AI usage log
 
 - **Claude Code (Claude Opus 5.6)** researched the approach and wrote the code, tests, eval script and these documents, from the contest brief.
-- **GPT 6.2 Sol and Gemini 4 Neon** reviewed the code together with Claude, twice, on 27 Dec. Claude checked their claims, fixed the real ones and dropped the wrong ones.
+- **GPT 6.2 Sol and Gemini 4 Neon** reviewed the code together with Claude on 27 Dec. In a second round that day, GPT and Claude looked for defects, and Gemini gave ideas for the interface. Claude checked their claims, fixed the real ones and dropped the wrong ones.
 - **Checked by running it:** the test suite, the eval script, MCP Inspector, and the web app in Chrome at desktop and phone sizes.
 - **Where AI is deliberately not used:** diet and allergen rules, budgets, the confirmation flow, and deciding whether the user said yes. These are plain code with tests.
