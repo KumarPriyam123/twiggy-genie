@@ -113,6 +113,10 @@ async function orderFood(turn: Turn, intent: Intent): Promise<void> {
 
   let { found, result } = await search(turn, { ...filters, max_price: perDish(preferred) });
   if (!found.length && !firmLimit && preferred) ({ found, result } = await search(turn, filters));
+  // Bengaluru and Pune have no Healthy restaurant, so "something light" means a mild dish there.
+  if (!found.length && filters.cuisine === "Healthy") {
+    ({ found, result } = await search(turn, { ...filters, cuisine: undefined, max_spice: 1, max_price: perDish(preferred) }));
+  }
   // A restaurant called Biryani Express is not a biryani. Offer its food, but do not order it unasked.
   const named = (d: Found) => !intent.foodWords.length || intent.foodWords.some((w) => `${d.name} ${d.cuisine}`.toLowerCase().includes(w));
   let choices = found.filter(named);
@@ -123,7 +127,7 @@ async function orderFood(turn: Turn, intent: Intent): Promise<void> {
   const pick = best(choices, Boolean(filters.sort_by));
   if (pick) return addAndExplain(turn, pick, quantity);
 
-  const wanted = intent.foodWords.join(" ") || intent.cuisine || "that";
+  const wanted = intent.foodWords.join(" ") || (intent.cuisine && `${intent.cuisine} food`) || "that";
   if (result.hidden_for_safety.count > 0) {
     // Closest first: a vegetarian who asked for chicken biryani would rather see veg biryani than salad.
     let alternatives = { found: [] as Found[] };

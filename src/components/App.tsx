@@ -72,7 +72,7 @@ export function App() {
           <button className="quiet" onClick={logOut}>Log out</button>
         </nav>
       </header>
-      <Chat key={user.id} order={order} onCart={setCart} onOrder={setOrder} />
+      <Chat key={user.id} city={user.city} order={order} onCart={setCart} onOrder={setOrder} />
       <Ticket cart={cart} order={order} onCart={setCart} onOrder={setOrder} />
       {dialog === "profile" && <ProfileDialog user={user} onSaved={(next) => { setUser(next); void refresh(); setDialog(null); }} onClose={() => setDialog(null)} />}
       {dialog === "connect" && <ConnectDialog onClose={() => setDialog(null)} />}

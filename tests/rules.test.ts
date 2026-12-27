@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { suggestionFor } from "@/lib/agent/suggestions";
+import { weatherIn } from "@/lib/agent/weather";
 import { resolveCity } from "@/lib/config";
 import { secondConfirmationReasons, stagesReached } from "@/lib/commerce/orders";
 import { distanceKm, etaMinutes } from "@/lib/eta";
@@ -90,5 +92,25 @@ describe("orders", () => {
   it("knows old city names", () => {
     expect(resolveCity("Bangalore")).toBe("Bengaluru");
     expect(resolveCity("Kolkata")).toBeNull();
+  });
+});
+
+describe("suggestions", () => {
+  const evening = new Date("2026-12-27T14:30:00Z"); // 8 PM in India
+
+  it("follows the weather when it is known, and the hour when it is not", () => {
+    expect(suggestionFor(evening).cuisine).toBe("North Indian");
+    expect(suggestionFor(evening, null, "Pune")).toEqual(suggestionFor(evening));
+    expect(suggestionFor(evening, { celsius: 26, raining: true }, "Mumbai")).toMatchObject({ prompt: "Something spicy for a rainy day", reason: "It's raining in Mumbai, 26°C." });
+    expect(suggestionFor(evening, { celsius: 38, raining: false }, "Delhi").prompt).toContain("mild");
+    expect(suggestionFor(evening, { celsius: 9, raining: false }, "Delhi").prompt).toContain("warm me up");
+  });
+
+  it("survives a weather service that is down or answers with something else", async () => {
+    vi.stubGlobal("fetch", async () => Response.json({ error: true }));
+    expect(await weatherIn("Pune")).toBeNull();
+    vi.stubGlobal("fetch", async () => Response.json({ current: { temperature_2m: 25.6, precipitation: 0.4 } }));
+    expect(await weatherIn("Mumbai")).toEqual({ celsius: 26, raining: true });
+    vi.unstubAllGlobals();
   });
 });

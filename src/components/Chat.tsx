@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { DishOption, GenieEvent } from "@/lib/agent/types";
-import { suggestionFor } from "@/lib/agent/suggestions";
+import { suggestionFor, type Suggestion } from "@/lib/agent/suggestions";
 import type { Cart } from "@/lib/commerce/cart";
 import type { Order } from "@/lib/commerce/orders";
-import { streamEvents } from "./api";
+import { api, streamEvents } from "./api";
 import { speak, useDictation } from "./voice";
 
 type ToolStep = Extract<GenieEvent, { type: "tool" }>;
@@ -66,11 +66,13 @@ function Trace({ steps }: { steps: ToolStep[] }) {
   );
 }
 
-export function Chat({ order, onCart, onOrder }: { order: Order | null; onCart: (cart: Cart) => void; onOrder: (order: Order) => void }) {
+export function Chat({ city, order, onCart, onOrder }: { city: string; order: Order | null; onCart: (cart: Cart) => void; onOrder: (order: Order) => void }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [readAloud, setReadAloud] = useState(false);
+  // Starts from the hour alone, so the screen never waits for the weather.
+  const [idea, setIdea] = useState<Suggestion>(() => suggestionFor(new Date()));
   const conversation = useRef<string | undefined>(undefined);
   const end = useRef<HTMLDivElement>(null);
 
@@ -81,6 +83,10 @@ export function Chat({ order, onCart, onOrder }: { order: Order | null; onCart: 
   useEffect(() => {
     void end.current?.scrollIntoView({ block: "end" });
   }, [messages, busy]);
+
+  useEffect(() => {
+    api<Suggestion>("/api/suggestion").then(setIdea, () => {});
+  }, [city]);
 
   // Order news arrives over SSE and is pushed into the chat as its own message.
   const lastNews = useRef(order ? `${order.order_id}:${order.status}` : "");
@@ -148,7 +154,7 @@ export function Chat({ order, onCart, onOrder }: { order: Order | null; onCart: 
     void send(draft);
   }
 
-  const starters = [suggestionFor(new Date()).prompt, "Something spicy under ₹300 in 30 minutes", "Mujhe kuch halka chahiye", "My usual, please"];
+  const starters = [idea.prompt, "Something spicy under ₹300 in 30 minutes", "Mujhe kuch halka chahiye", "My usual, please"];
 
   return (
     <main className="chat">
@@ -156,6 +162,7 @@ export function Chat({ order, onCart, onOrder }: { order: Order | null; onCart: 
         {messages.length === 0 && (
           <div className="empty">
             <h1>What are you hungry for?</h1>
+            {idea.reason && <p className="hint">{idea.reason}</p>}
             <div className="starters">{starters.map((s) => <button key={s} onClick={() => send(s)}>{s}</button>)}</div>
           </div>
         )}
