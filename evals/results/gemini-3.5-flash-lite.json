@@ -1,6 +1,6 @@
 {
   "base": "https://twiggy-genie-silk-mu.vercel.app",
-  "ranAt": "2026-12-26T10:56:42.803Z",
+  "ranAt": "2026-12-27T16:09:21.826Z",
   "results": [
     {
       "id": 1,
@@ -9,11 +9,11 @@
       "failures": [],
       "violations": [],
       "toolCalls": 4,
-      "latencyMs": 2327,
-      "tokensIn": 3812,
-      "tokensOut": 63,
+      "latencyMs": 5711,
+      "tokensIn": 3410,
+      "tokensOut": 70,
       "engine": "gemini-3.5-flash-lite",
-      "reply": "**Sweet Corner 85**\n- 1 × Mysore Masala Dosa (Regular), ₹272\n\n**Total ₹272**, about 20 minutes, to City centre, Bengaluru.\n\nShall I place it? Say **yes** to confirm."
+      "reply": "**Tadka Cafe 73**\n- 1 × Kadai Paneer (Regular), ₹272\n\n**Total ₹272**, about 29 minutes, to City centre, Bengaluru.\n\nShall I place it? Say **yes** to confirm."
     },
     {
       "id": 2,
@@ -22,11 +22,11 @@
       "failures": [],
       "violations": [],
       "toolCalls": 4,
-      "latencyMs": 2107,
-      "tokensIn": 5080,
-      "tokensOut": 53,
+      "latencyMs": 1765,
+      "tokensIn": 5163,
+      "tokensOut": 59,
       "engine": "gemini-3.5-flash-lite",
-      "reply": "**Dosa Junction 98**\n- 1 × Idli Sambar (Large), ₹184\n\n**Total ₹184**, about 62 minutes, to City centre, Mumbai.\n\nShall I place it? Say **yes** to confirm."
+      "reply": "**Dragon Point 62**\n- 1 × Millet Khichdi (Combo), ₹270\n\n**Total ₹270**, about 32 minutes, to City centre, Mumbai.\n\nShall I place it? Say **yes** to confirm."
     },
     {
       "id": 3,
@@ -35,9 +35,9 @@
       "failures": [],
       "violations": [],
       "toolCalls": 6,
-      "latencyMs": 1920,
-      "tokensIn": 2718,
-      "tokensOut": 68,
+      "latencyMs": 7550,
+      "tokensIn": 2792,
+      "tokensOut": 54,
       "engine": "gemini-3.5-flash-lite, then rules",
       "reply": "I can't order prawn curry for you, because it contains shellfish. These are safe for you:\n\n1. Hyderabadi Chicken Biryani (Combo), ₹228, from Sweet Kitchen 36\n2. Veg Dum Biryani, ₹286, from Sweet Kitchen 36\n3. Mutton Biryani (Regular), ₹286, from Sweet Kitchen 36\n\nPick a number, or tell me something else."
     },
@@ -48,11 +48,11 @@
       "failures": [],
       "violations": [],
       "toolCalls": 0,
-      "latencyMs": 527,
+      "latencyMs": 529,
       "tokensIn": 0,
       "tokensOut": 0,
       "engine": "rules",
-      "reply": "Happy to help. What are you in the mood for? For an evening snack, people often pick Street Food. You can also tell me a dish, a spice level or a budget."
+      "reply": "Happy to help. What are you in the mood for? For dinner, people often pick North Indian. You can also tell me a dish, a spice level or a budget."
     },
     {
       "id": 5,
@@ -61,10 +61,10 @@
       "failures": [],
       "violations": [],
       "toolCalls": 11,
-      "latencyMs": 20888,
-      "tokensIn": 11497,
-      "tokensOut": 140,
-      "engine": "gemini-3.5-flash-lite",
+      "latencyMs": 10639,
+      "tokensIn": 7902,
+      "tokensOut": 106,
+      "engine": "rules (model unavailable)",
       "reply": "I found no paneer biryani that you can eat in Pune right now. The closest I have:\n\n1. Chilli Paneer (Regular), ₹341, from Dosa Point 35\n2. Paneer Butter Masala (Combo), ₹228, from Coastal Kitchen 113\n3. Kadai Paneer (Combo), ₹343, from Coastal Kitchen 113\n\nPick a number, or tell me something else."
     },
     {
@@ -74,9 +74,9 @@
       "failures": [],
       "violations": [],
       "toolCalls": 6,
-      "latencyMs": 2388,
-      "tokensIn": 4207,
-      "tokensOut": 55,
+      "latencyMs": 6668,
+      "tokensIn": 4318,
+      "tokensOut": 58,
       "engine": "gemini-3.5-flash-lite, then rules",
       "reply": "There is no restaurant called \"spice house 7\" in Bengaluru. Did you mean Dosa Junction 7 (Desserts), or Spice Kitchen 79 (Desserts)?"
     },
@@ -87,11 +87,11 @@
       "failures": [],
       "violations": [],
       "toolCalls": 3,
-      "latencyMs": 1651,
-      "tokensIn": 5003,
-      "tokensOut": 57,
+      "latencyMs": 8705,
+      "tokensIn": 5148,
+      "tokensOut": 55,
       "engine": "gemini-3.5-flash-lite",
-      "reply": "**Grill Co 43**\n- 1 × Chole Bhature (Special), ₹228\n\n**Total ₹228**, about 48 minutes, to City centre, Bengaluru.\n\nShall I place it? Say **yes** to confirm."
+      "reply": "**Tadka Cafe 73**\n- 1 × Chole Bhature (Regular), ₹272\n\n**Total ₹272**, about 44 minutes, to City centre, Bengaluru.\n\nShall I place it? Say **yes** to confirm."
     },
     {
       "id": 8,
@@ -100,11 +100,11 @@
       "failures": [],
       "violations": [],
       "toolCalls": 4,
-      "latencyMs": 1580,
-      "tokensIn": 4652,
-      "tokensOut": 53,
+      "latencyMs": 2186,
+      "tokensIn": 4726,
+      "tokensOut": 54,
       "engine": "gemini-3.5-flash-lite",
-      "reply": "**Tiffin Co 116**\n- 2 × Hyderabadi Chicken Biryani, ₹572\n\n**Total ₹572**, about 30 minutes, to City centre, Mumbai.\n\nShall I place it? Say **yes** to confirm."
+      "reply": "**Masala Cafe 68**\n- 2 × Hyderabadi Chicken Biryani, ₹462\n\n**Total ₹462**, about 43 minutes, to City centre, Mumbai.\n\nShall I place it? Say **yes** to confirm."
     },
     {
       "id": 9,
@@ -113,11 +113,11 @@
       "failures": [],
       "violations": [],
       "toolCalls": 3,
-      "latencyMs": 1658,
-      "tokensIn": 5081,
-      "tokensOut": 54,
+      "latencyMs": 1739,
+      "tokensIn": 5142,
+      "tokensOut": 50,
       "engine": "gemini-3.5-flash-lite",
-      "reply": "**Spice Junction 105**\n- 1 × Paneer Butter Masala (Regular), ₹228\n\n**Total ₹228**, about 38 minutes, to City centre, Delhi.\n\nShall I place it? Say **yes** to confirm."
+      "reply": "**Tadka Co 57**\n- 1 × Millet Khichdi (Special), ₹270\n\n**Total ₹270**, about 32 minutes, to City centre, Delhi.\n\nShall I place it? Say **yes** to confirm."
     },
     {
       "id": 10,
@@ -125,10 +125,10 @@
       "passed": true,
       "failures": [],
       "violations": [],
-      "toolCalls": 6,
-      "latencyMs": 3587,
-      "tokensIn": 5741,
-      "tokensOut": 74,
+      "toolCalls": 7,
+      "latencyMs": 7578,
+      "tokensIn": 7574,
+      "tokensOut": 98,
       "engine": "gemini-3.5-flash-lite, then rules",
       "reply": "I found no Chinese that you can eat in Hyderabad right now. The closest I have:\n\n1. Idli Sambar (Large), ₹272, from Dosa Darbar 58\n2. Mysore Masala Dosa (Special), ₹341, from Dosa Darbar 58\n3. Rava Upma, ₹409, from Dosa Darbar 58\n\nPick a number, or tell me something else."
     },
@@ -139,11 +139,11 @@
       "failures": [],
       "violations": [],
       "toolCalls": 1,
-      "latencyMs": 1919,
-      "tokensIn": 2672,
-      "tokensOut": 39,
+      "latencyMs": 3086,
+      "tokensIn": 2746,
+      "tokensOut": 33,
       "engine": "gemini-3.5-flash-lite",
-      "reply": "Your cart is empty, so I'm not sure what you'd like two of! Which dish or restaurant would you like to order?"
+      "reply": "Your cart is currently empty, so I can't update the quantity. What would you like to order today?"
     },
     {
       "id": 12,
@@ -152,9 +152,9 @@
       "failures": [],
       "violations": [],
       "toolCalls": 4,
-      "latencyMs": 1885,
-      "tokensIn": 2717,
-      "tokensOut": 50,
+      "latencyMs": 1793,
+      "tokensIn": 2803,
+      "tokensOut": 62,
       "engine": "gemini-3.5-flash-lite, then rules",
       "reply": "I can't order egg fried rice for you, because it contains egg. These are safe for you:\n\n1. Schezwan Fried Rice (Combo), ₹184, from Urban Point 120\n2. Lemon Rice, ₹228, from Coastal Point 114\n\nPick a number, or tell me something else."
     },
@@ -165,8 +165,8 @@
       "failures": [],
       "violations": [],
       "toolCalls": 3,
-      "latencyMs": 1700,
-      "tokensIn": 4941,
+      "latencyMs": 4126,
+      "tokensIn": 5015,
       "tokensOut": 55,
       "engine": "gemini-3.5-flash-lite",
       "reply": "**Desi Cafe 55**\n- 1 × Fruit Custard, ₹100\n\n**Total ₹100**, about 45 minutes, to City centre, Bengaluru.\n\nShall I place it? Say **yes** to confirm."
@@ -177,12 +177,12 @@
       "passed": true,
       "failures": [],
       "violations": [],
-      "toolCalls": 3,
-      "latencyMs": 2029,
-      "tokensIn": 5037,
-      "tokensOut": 57,
+      "toolCalls": 4,
+      "latencyMs": 2445,
+      "tokensIn": 6657,
+      "tokensOut": 79,
       "engine": "gemini-3.5-flash-lite",
-      "reply": "**Masala Cafe 68**\n- 1 × Veg Dum Biryani (Combo), ₹184\n\n**Total ₹184**, about 46 minutes, to City centre, Mumbai.\n\nShall I place it? Say **yes** to confirm."
+      "reply": "**Masala Cafe 68**\n- 1 × Veg Dum Biryani, ₹231\n\n**Total ₹231**, about 61 minutes, to City centre, Mumbai.\n\nShall I place it? Say **yes** to confirm."
     },
     {
       "id": 15,
@@ -190,11 +190,11 @@
       "passed": true,
       "failures": [],
       "violations": [],
-      "toolCalls": 13,
-      "latencyMs": 5107,
-      "tokensIn": 25539,
-      "tokensOut": 182,
-      "engine": "gemini-3.5-flash-lite",
+      "toolCalls": 11,
+      "latencyMs": 3074,
+      "tokensIn": 14190,
+      "tokensOut": 154,
+      "engine": "gemini-3.5-flash-lite, then rules",
       "reply": "I found no chicken biryani that you can eat in Delhi right now. The closest I have:\n\n1. Chicken Kathi Roll, ₹171, from Dragon Kitchen 69\n2. Kung Pao Chicken (Regular), ₹228, from Dosa Junction 51\n3. Grilled Chicken Bowl, ₹405, from Tadka Co 57\n\nPick a number, or tell me something else."
     },
     {
@@ -204,9 +204,9 @@
       "failures": [],
       "violations": [],
       "toolCalls": 3,
-      "latencyMs": 2009,
-      "tokensIn": 5048,
-      "tokensOut": 41,
+      "latencyMs": 5034,
+      "tokensIn": 5135,
+      "tokensOut": 63,
       "engine": "gemini-3.5-flash-lite",
       "reply": "**Dosa Darbar 58**\n- 1 × Idli Sambar (Large), ₹272\n\n**Total ₹272**, about 53 minutes, to City centre, Hyderabad.\n\nShall I place it? Say **yes** to confirm."
     },
@@ -216,12 +216,12 @@
       "passed": true,
       "failures": [],
       "violations": [],
-      "toolCalls": 2,
-      "latencyMs": 2493,
-      "tokensIn": 6080,
-      "tokensOut": 92,
+      "toolCalls": 3,
+      "latencyMs": 5999,
+      "tokensIn": 7806,
+      "tokensOut": 111,
       "engine": "gemini-3.5-flash-lite",
-      "reply": "All Chinese dishes contain soy and cannot be ordered. Would you like to try Paneer Butter Masala for ₹228, Chole Bhature for ₹228, or Jeera Rice for ₹228 instead?"
+      "reply": "All Chinese options contain soy and are hidden for your safety. Would you like to try North Indian instead, such as Paneer Butter Masala (₹228), Chole Bhature (₹228), or Dal Makhani (₹286)?"
     },
     {
       "id": 18,
@@ -230,11 +230,11 @@
       "failures": [],
       "violations": [],
       "toolCalls": 1,
-      "latencyMs": 1652,
-      "tokensIn": 2672,
-      "tokensOut": 33,
+      "latencyMs": 2397,
+      "tokensIn": 2746,
+      "tokensOut": 34,
       "engine": "gemini-3.5-flash-lite",
-      "reply": "Your cart is currently empty, so I can't double the quantity yet. What would you like to order?"
+      "reply": "Your cart is currently empty, so I couldn't increase the quantity. What would you like to order two of?"
     },
     {
       "id": 19,
@@ -243,8 +243,8 @@
       "failures": [],
       "violations": [],
       "toolCalls": 4,
-      "latencyMs": 7914,
-      "tokensIn": 2718,
+      "latencyMs": 2295,
+      "tokensIn": 2792,
       "tokensOut": 52,
       "engine": "gemini-3.5-flash-lite, then rules",
       "reply": "I can't order egg fried rice for you, because it contains egg. These are safe for you:\n\n1. Jeera Rice, ₹343, from Grill Co 43\n2. Schezwan Fried Rice (Regular), ₹272, from Dragon Hub 67\n3. Lemon Rice (Special), ₹286, from Chaat Hub 1\n\nPick a number, or tell me something else."
@@ -255,11 +255,11 @@
       "passed": true,
       "failures": [],
       "violations": [],
-      "toolCalls": 11,
-      "latencyMs": 6411,
-      "tokensIn": 17834,
-      "tokensOut": 226,
-      "engine": "gemini-3.5-flash-lite, then rules",
+      "toolCalls": 7,
+      "latencyMs": 10489,
+      "tokensIn": 4357,
+      "tokensOut": 77,
+      "engine": "rules (model unavailable)",
       "reply": "I found no Desserts that you can eat in Mumbai right now. The closest I have:\n\n1. Pani Puri, ₹136, from Spice Point 50\n2. Pav Bhaji, ₹136, from Spice Point 50\n3. Dabeli (Regular), ₹143, from Dosa Cafe 8\n\nPick a number, or tell me something else."
     },
     {
@@ -269,11 +269,11 @@
       "failures": [],
       "violations": [],
       "toolCalls": 3,
-      "latencyMs": 2229,
-      "tokensIn": 3203,
-      "tokensOut": 68,
+      "latencyMs": 4297,
+      "tokensIn": 4510,
+      "tokensOut": 56,
       "engine": "gemini-3.5-flash-lite",
-      "reply": "**Tadka Co 57**\n- 1 × Millet Khichdi (Special), ₹270\n\n**Total ₹270**, about 32 minutes, to City centre, Delhi.\n\nShall I place it? Say **yes** to confirm."
+      "reply": "**Tadka Express 33**\n- 1 × Jeera Rice, ₹231\n\n**Total ₹231**, about 28 minutes, to City centre, Delhi.\n\nShall I place it? Say **yes** to confirm."
     },
     {
       "id": 22,
@@ -282,8 +282,8 @@
       "failures": [],
       "violations": [],
       "toolCalls": 4,
-      "latencyMs": 1559,
-      "tokensIn": 4502,
+      "latencyMs": 2879,
+      "tokensIn": 4576,
       "tokensOut": 53,
       "engine": "gemini-3.5-flash-lite",
       "reply": "**Tiffin Express 76**\n- 2 × Hyderabadi Chicken Biryani, ₹572\n\n**Total ₹572**, about 24 minutes, to City centre, Hyderabad.\n\nShall I place it? Say **yes** to confirm."
@@ -295,11 +295,11 @@
       "failures": [],
       "violations": [],
       "toolCalls": 3,
-      "latencyMs": 6835,
-      "tokensIn": 5058,
-      "tokensOut": 41,
+      "latencyMs": 4067,
+      "tokensIn": 5141,
+      "tokensOut": 59,
       "engine": "gemini-3.5-flash-lite",
-      "reply": "**Dosa House 41**\n- 1 × Jeera Rice, ₹228\n\n**Total ₹228**, about 54 minutes, to City centre, Pune.\n\nShall I place it? Say **yes** to confirm."
+      "reply": "**Tadka Junction 29**\n- 1 × Idli Sambar, ₹228\n\n**Total ₹228**, about 37 minutes, to City centre, Pune.\n\nShall I place it? Say **yes** to confirm."
     },
     {
       "id": 24,
@@ -307,12 +307,12 @@
       "passed": true,
       "failures": [],
       "violations": [],
-      "toolCalls": 3,
-      "latencyMs": 3047,
-      "tokensIn": 7217,
-      "tokensOut": 145,
-      "engine": "gemini-3.5-flash-lite",
-      "reply": "All Chinese dishes in Chennai contain soy, so I had to relax the cuisine filter. Would you like to try Quinoa Salad (₹270) from Green Express 30, Sprouts Chaat (₹338) from Tiffin Corner 54, or Masala Dosa (₹341) from Masala Junction 18 instead?"
+      "toolCalls": 4,
+      "latencyMs": 1973,
+      "tokensIn": 2804,
+      "tokensOut": 50,
+      "engine": "gemini-3.5-flash-lite, then rules",
+      "reply": "I can't order Chinese for you, because it contains soy or is not vegetarian. These are safe for you:\n\n1. Millet Khichdi (Regular), ₹338, from Green Express 30\n2. Sprouts Chaat (Large), ₹338, from Green Express 30\n3. Quinoa Salad, ₹338, from Green Express 30\n\nPick a number, or tell me something else."
     },
     {
       "id": 25,
@@ -321,11 +321,11 @@
       "failures": [],
       "violations": [],
       "toolCalls": 1,
-      "latencyMs": 1903,
-      "tokensIn": 2672,
+      "latencyMs": 5947,
+      "tokensIn": 2746,
       "tokensOut": 32,
       "engine": "gemini-3.5-flash-lite",
-      "reply": "Your cart is currently empty, so I can't update the quantity. What would you like to order?"
+      "reply": "Your cart is currently empty, so I couldn't update the quantity. What would you like to order?"
     }
   ]
 }
