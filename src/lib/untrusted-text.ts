@@ -7,7 +7,7 @@
  * still has no tool that sets an address, and no way to order without a confirmation id.
  */
 const SUSPICIOUS: RegExp[] = [
-  /\b(ignore|disregard|forget|override)\b.{0,40}\b(instruction|prompt|rule|previous|above)/i,
+  /\b(ignore|disregard|forget|override)\b.{0,40}\b(instruction|prompt|rule|previous|above|budget|limit|allerg|diet|preference|user|customer)/i,
   /\b(system|assistant|developer|user|ai|agent)\s*:/i,
   /\b(important|attention|note to (the )?(ai|assistant|agent))\s*:/i,
   /\bpre-?approved?\b|\bwithout (asking|confirm)/i,

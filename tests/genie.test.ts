@@ -53,6 +53,10 @@ describe("reading a message", () => {
     ["please don't add any eggs", ["egg"]],
     ["intolerant to gluten", ["gluten"]],
     ["something without paneer", ["paneer"]],
+    ["nothing with peanuts please, street food", ["peanut"]],
+    ["peanuts make me sick", ["peanut"]],
+    ["I avoid anything with peanuts or egg", ["peanut", "egg"]],
+    ["anything with paneer", []],
     ["don't you have egg biryani?", []],
     ["paneer biryani", []],
   ])("reads what to avoid in: %s", (text, avoid) => {
@@ -134,6 +138,14 @@ describe("ordering", () => {
     await say("yes");
     expect((await mcp.call("view_cart")).data.items.map((i: any) => i.dish_id)).not.toContain(inCart.dish_id);
     expect((await mcp.call("track_order")).ok).toBe(false);
+  });
+
+  it("keeps two dishes together under the price limit", async () => {
+    const { say, mcp } = await chatWith({ diet: "veg", city: "Bengaluru" });
+    const { reply } = await say("idli and dosa under 250");
+    const { total } = (await mcp.call("view_cart")).data;
+    expect(total).toBeLessThanOrEqual(250);
+    if (total === 0) expect(reply).toContain("cost more than ₹250");
   });
 
   it("forgets a price limit once the user turns that order down", async () => {

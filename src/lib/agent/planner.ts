@@ -80,9 +80,22 @@ async function orderSeveral(turn: Turn, wanted: Intent[]): Promise<void> {
     turn.say(`No single restaurant in ${turn.user.city} has ${names.join(" and ")} that you can eat, and one order can only come from one. I started with the ${names[0]}.`);
     return orderFood(turn, wanted[0]!);
   }
-  const score = (name: string) => menus.reduce((sum, m) => sum + value(best(m.get(name)!, false)!), 0);
-  const restaurant = shared.sort((a, b) => score(b) - score(a))[0]!;
-  for (const [n, menu] of menus.entries()) await addAndExplain(turn, best(menu.get(restaurant)!, false)!, wanted[n]!.quantity ?? 1);
+  const cheapest = (found: Found[]) => found.toSorted((a, b) => a.price - b.price)[0]!;
+  const baskets = shared
+    .flatMap((name) => [menus.map((m) => best(m.get(name)!, false)!), menus.map((m) => cheapest(m.get(name)!))])
+    .map((basket) => ({
+      basket,
+      total: basket.reduce((sum, d, n) => sum + d.price * (wanted[n]!.quantity ?? 1), 0),
+      score: basket.reduce((sum, d) => sum + value(d), 0),
+    }));
+  const limit = turn.state.maxTotal ?? turn.user.budget ?? Infinity;
+  const fitting = baskets.filter((b) => b.total <= limit);
+  if (!fitting.length && turn.state.maxTotal) {
+    const least = baskets.toSorted((a, b) => a.total - b.total)[0]!;
+    return turn.ask(`${names.join(" and ")} together cost more than ₹${limit}. The cheapest is ₹${least.total} at ${least.basket[0]!.restaurant}. Would you like a higher limit, or just one of them?`);
+  }
+  const { basket } = (fitting.length ? fitting : baskets).toSorted((a, b) => b.score - a.score)[0]!;
+  for (const [n, dish] of basket.entries()) await addAndExplain(turn, dish, wanted[n]!.quantity ?? 1);
 }
 
 async function orderFood(turn: Turn, intent: Intent): Promise<void> {

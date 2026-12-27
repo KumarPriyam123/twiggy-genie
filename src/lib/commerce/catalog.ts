@@ -2,7 +2,7 @@ import type { User } from "../auth";
 import { getDb, type Queryable } from "../db";
 import { TwiggyError } from "../errors";
 import { etaMinutes } from "../eta";
-import { blockedReasons, type VegType } from "../food-rules";
+import { allergensOf, blockedReasons, unverifiableAllergens, type VegType } from "../food-rules";
 import { cleanDescription } from "../untrusted-text";
 
 export interface Restaurant {
@@ -108,7 +108,7 @@ function dishView(dish: Dish, restaurant: Restaurant, user: User, avoid: string[
     veg_type: dish.veg_type,
     jain_friendly: dish.jain_friendly,
     spice_level: dish.spice_level,
-    allergens: dish.allergens,
+    allergens: allergensOf(dish),
     rating: dish.rating,
     eta_minutes: etaMinutes([dish.prep_minutes], restaurant, user),
     safe_for_you: reasons.length === 0,
@@ -133,6 +133,12 @@ const SORTS: Record<NonNullable<SearchFilters["sort_by"]>, (a: DishView, b: Dish
   eta: (a, b) => a.eta_minutes - b.eta_minutes || b.rating - a.rating,
   spice: (a, b) => b.spice_level - a.spice_level || b.rating - a.rating,
 };
+
+/** "Safe" only covers allergens in the menu data, so say when it cannot cover one. */
+function noDataNote(avoid: string[]): string {
+  const unknown = unverifiableAllergens(avoid).map((a) => a.replace(/_/g, " "));
+  return unknown.length ? `The menu has no allergen data for ${unknown.join(" or ")}. Only dish names were checked, so tell the user to ask the restaurant.` : "";
+}
 
 /** Search the user's city. Dishes that break their diet or allergens are counted, never returned. */
 export async function searchRestaurants(user: User, filters: SearchFilters): Promise<SearchResult> {
@@ -192,6 +198,7 @@ export async function searchRestaurants(user: User, filters: SearchFilters): Pro
   } else if (total === 0) {
     note = `Nothing in ${user.city} matches. Relax one filter, and tell the user which one you relaxed.`;
   }
+  note = [note, noDataNote(avoid)].filter(Boolean).join(" ");
   return { restaurants: results, total_matching_dishes: total, hidden_for_safety: { count: hidden, reasons: [...hiddenReasons] }, note };
 }
 
@@ -201,13 +208,15 @@ export async function getRestaurant(db: Queryable, id: string): Promise<Restaura
   return restaurant;
 }
 
-export async function getMenu(user: User, restaurantId: string) {
+export async function getMenu(user: User, restaurantId: string, avoidAllergens: string[] = []) {
+  const avoid = [...new Set([...user.allergens, ...avoidAllergens])];
   const db = await getDb();
   const restaurant = await getRestaurant(db, restaurantId);
   const dishes = await db.query<Dish>("SELECT * FROM dishes WHERE restaurant_id = $1 ORDER BY id", [restaurant.id]);
   return {
     restaurant: restaurantView(restaurant),
     delivers_to_you: restaurant.city === user.city,
-    dishes: dishes.map((dish) => dishView(dish, restaurant, user, user.allergens)),
+    dishes: dishes.map((dish) => dishView(dish, restaurant, user, avoid)),
+    note: noDataNote(avoid),
   };
 }

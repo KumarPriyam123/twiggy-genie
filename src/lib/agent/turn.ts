@@ -102,7 +102,7 @@ export class Turn {
   /** Every tool call goes through here, so facts from the chat are enforced even if the model forgets them. */
   async call(name: string, args: Record<string, unknown> = {}): Promise<ToolResult> {
     const enforced = { ...args };
-    if (["search_restaurants", "add_to_cart", "preview_order"].includes(name) && this.state.avoid.length > 0) {
+    if (["search_restaurants", "get_menu", "add_to_cart", "preview_order"].includes(name) && this.state.avoid.length > 0) {
       enforced.avoid_allergens = [...new Set([...((args.avoid_allergens as string[]) ?? []), ...this.state.avoid])];
     }
     if (name === "preview_order" && this.state.maxTotal !== undefined) enforced.max_total = this.state.maxTotal;

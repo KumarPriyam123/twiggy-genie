@@ -71,6 +71,8 @@ const AVOID_PATTERNS = [
   new RegExp(`\\b(?:no|without|avoid|skip|bina|minus|free of|free from)\\s+(?:any\\s+)?${ALLERGEN_LIST}\\b`, "g"),
   new RegExp(`\\b(?:allerg(?:ic|y)|intoleran(?:t|ce)|sensitive|react(?:ion)?)\\s+(?:(?:to|from|of|hai)\\s+)?${ALLERGEN_LIST}\\b`, "g"),
   new RegExp(`(?<!\\byou )\\b(?:can'?t|cannot|can not|don'?t|do not|never|won'?t|shouldn'?t|mustn'?t|unable to|not allowed to)\\s+(?:eat|have|take|want|add|put|include|use|tolerate|digest|like)\\s+(?:any\\s+|the\\s+)?${ALLERGEN_LIST}\\b`, "g"),
+  new RegExp(`\\b(?:nothing|avoid|skip|without|no (?:food|dish|dishes|items?)|(?:can'?t|cannot|don'?t|do not|never) (?:eat|have|want))\\s+(?:any(?:thing)?\\s+)?(?:with|containing|that (?:has|have|contains?))\\s+(?:any\\s+)?${ALLERGEN_LIST}\\b`, "g"),
+  new RegExp(`\\b${ALLERGEN_LIST}\\s+(?:makes?|gives?|upsets?|triggers?|causes?|kills?|bothers?)\\b`, "g"),
   new RegExp(`\\b${ALLERGEN_LIST}[ -](?:free|allergy|intoleran(?:t|ce)|(?:se )?allergic|se allergy|nahi|mat)\\b`, "g"),
 ];
 

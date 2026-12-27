@@ -123,6 +123,14 @@ describe("cart rules", () => {
     expect(errorCode(await mcp.call("update_cart", { dish_id: other.id, quantity: 1 }))).toBe("NOT_IN_CART");
   });
 
+  it("applies allergies from the chat to the menu, and admits when it has no data", async () => {
+    const { mcp } = await session({ diet: "veg", city: "Bengaluru" });
+    const { restaurant_id, matching_dishes } = (await mcp.call("search_restaurants", { query: "lemon rice" })).data.restaurants[0];
+    const menu = (await mcp.call("get_menu", { restaurant_id, avoid_allergens: ["peanuts", "mustard"] })).data;
+    expect(menu.dishes.find((d: { dish_id: string }) => d.dish_id === matching_dishes[0].dish_id).safe_for_you).toBe(false);
+    expect(menu.note).toContain("no allergen data for mustard");
+  });
+
   it("checks the diet again at preview, in case the profile changed", async () => {
     const { user, mcp } = await session({ diet: "nonveg", city: "Bengaluru" });
     await mcp.call("add_to_cart", { dish_id: "D0002" });

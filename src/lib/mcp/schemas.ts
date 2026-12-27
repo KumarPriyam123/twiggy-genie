@@ -39,6 +39,7 @@ export const menuOutput = z.object({
   restaurant,
   delivers_to_you: z.boolean(),
   dishes: z.array(dish),
+  note: z.string().describe("Allergens this menu cannot check. Empty when there are none"),
 });
 
 export const cartOutput = z.object({

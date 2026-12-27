@@ -78,11 +78,11 @@ export function buildMcpServer(user: User): McpServer {
     {
       title: "Get a restaurant's full menu",
       description: "Every dish at one restaurant. Dishes with safe_for_you: false cannot be ordered by this user; blocked_reasons says why.",
-      inputSchema: z.object({ restaurant_id: z.string().describe("For example R001") }),
+      inputSchema: z.object({ restaurant_id: z.string().describe("For example R001"), avoid_allergens: avoidAllergens }),
       outputSchema: menuOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    ({ restaurant_id }) => respond(() => getMenu(user, restaurant_id)),
+    ({ restaurant_id, avoid_allergens }) => respond(() => getMenu(user, restaurant_id, avoid_allergens)),
   );
 
   server.registerTool(
