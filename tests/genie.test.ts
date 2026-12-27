@@ -148,6 +148,16 @@ describe("ordering", () => {
     if (total === 0) expect(reply).toContain("cost more than ₹250");
   });
 
+  it("offers something when no safe dish fits every wish", async () => {
+    const { say } = await chatWith({ diet: "jain", city: "Mumbai" });
+    expect((await say("something spicy for dinner under 200")).reply).toMatch(/₹\d/);
+  });
+
+  it("does not read a description as a restaurant name", async () => {
+    const { say } = await chatWith({ diet: "nonveg", city: "Chennai" });
+    expect((await say("order from the best rated place, budget 400")).reply).toContain("Shall I place it?");
+  });
+
   it("forgets a price limit once the user turns that order down", async () => {
     const { say, state } = await chatWith({ diet: "veg", city: "Pune" });
     await say("vada pav under 100");

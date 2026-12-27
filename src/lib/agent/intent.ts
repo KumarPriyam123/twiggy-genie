@@ -124,7 +124,9 @@ export function parseIntent(message: string): Intent {
   // Allergen phrases are removed first, so "no peanuts" is never read as a wish for peanuts.
   let rest = AVOID_PATTERNS.reduce((remaining, pattern) => remaining.replace(pattern, " "), ` ${text} `);
   const cuisine = CUISINES.find(([pattern]) => pattern.test(rest))?.[1];
-  const restaurant = /\bfrom\s+((?:the\s+)?[a-z][a-z' ]*?(?:\s\d{1,3})?)(?=\s*(?:[,.?!]|$|\bunder\b|\bbelow\b|\bfor\b|\bin\b|\bwithout\b))/.exec(rest)?.[1]?.trim();
+  const fromWhere = /\bfrom\s+((?:the\s+)?[a-z][a-z' ]*?(?:\s\d{1,3})?)(?=\s*(?:[,.?!]|$|\bunder\b|\bbelow\b|\bfor\b|\bin\b|\bwithout\b))/.exec(rest)?.[1]?.trim();
+  // "From the best rated place" describes a restaurant, it does not name one.
+  const restaurant = fromWhere && /^(?:the |a |an )?(?:best|top|highest|cheapest|nearest|closest|good|any|same|popular)\b/.test(fromWhere) ? undefined : fromWhere;
   if (restaurant) rest = rest.replace(restaurant, " ");
   if (cuisine) rest = rest.replace(/\bchaat\b/, (w) => (/\bsprouts?\b/.test(rest) ? w : " "));
 

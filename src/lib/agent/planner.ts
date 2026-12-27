@@ -133,10 +133,9 @@ async function orderFood(turn: Turn, intent: Intent): Promise<void> {
     const reasons = result.hidden_for_safety.reasons.join(" or ");
     const refusal = `I can't order ${wanted} for you, because it ${reasons.replace(/\bnot\b/g, "is not")}.`;
     if (alternatives.found.length) return turn.offer(`${refusal} These are safe for you:`, variety(alternatives.found));
-    return turn.say(refusal);
   }
 
-  // Nothing matches. Relax one thing at a time and say which one.
+  // Nothing matches, or nothing safe does. Relax one thing at a time and say which one.
   const budgeted = { ...filters, max_price: perDish(firmLimit) };
   const relaxations: Array<[applies: unknown, missing: string, SearchFilters]> = [
     [intent.maxEta, `no ${wanted === "that" ? "match" : wanted} within ${intent.maxEta} minutes`, { ...budgeted, max_eta_minutes: undefined }],
