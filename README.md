@@ -118,7 +118,9 @@ Measured on 27 Dec 2026. Gemini ran against commit `ce41747`, before the second 
 | Average cost per task | about $0.0016 at paid prices ($0.30 in, $2.50 out per million), $0 on the free tier | $0 |
 <!-- eval:end -->
 
-Gemini answered 15 of the 25 first messages alone. In 7 the rule planner took over after Gemini, in 2 Gemini was unavailable, and 1 vague request was handled in code.
+After the second review, the first 15 intents ran again on the live site with Gemini (commit `5c9ad65`): 15 of 15, no violations, median first reply 3.5 s, 95th percentile 10.5 s.
+
+In the 25-intent run, Gemini answered 15 of the first messages alone. In 7 the rule planner took over after Gemini, in 2 Gemini was unavailable, and 1 vague request was handled in code.
 
 **Read these numbers with care.** The 40 intents contain only 13 different sentences, and both the planner and the fixes below were written with them in view, so 100% says little about unseen wording. Trying about a dozen new phrasings on the rule planner found eight it handled badly, such as "a couple of idlis" and "never mind". All eight are fixed, and there are surely more like them.
 
