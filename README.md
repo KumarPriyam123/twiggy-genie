@@ -105,30 +105,32 @@ The REST API uses the same functions and the same token: `GET /api/restaurants`,
 `npm run eval` plays all 40 sample intents against a running server over HTTP, each with a fresh user, including saying "yes" where an order is expected. The grader checks every cart against the raw dataset files, so it does not trust the app's own claim that a dish is safe.
 
 <!-- eval:start -->
-Measured on 26 Dec 2026:
+Gemini measured on 27 Dec 2026, on the version that is live. The planner still passes 40 of 40 on that version; its other figures are from 26 Dec.
 
 | Measure | Gemini 3.5 Flash-Lite, live site, first 25 intents | Rule planner only, local build, all 40 intents |
 | --- | --- | --- |
 | Task success | 25 of 25 (100%) | 40 of 40 (100%) |
 | Intents with a constraint violation | 0 | 0 |
 | Average tool calls per task | 4.2 | 3.7 |
-| First reply latency, median | 2029 ms | 32 ms |
-| First reply latency, 95th percentile | 7914 ms | 81 ms |
-| Average tokens per task | 5828 in, 71 out | none |
-| Average cost per task | about $0.002 at paid prices ($0.30 in, $2.50 out per million), $0 on the free tier | $0 |
+| First reply latency, median | 4067 ms | 32 ms |
+| First reply latency, 95th percentile | 10489 ms | 81 ms |
+| Average tokens per task | 4808 in, 63 out | none |
+| Average cost per task | about $0.0016 at paid prices ($0.30 in, $2.50 out per million), $0 on the free tier | $0 |
 <!-- eval:end -->
 
-In the Gemini run, by the wording of the replies, Gemini wrote about 16 of the 25 first replies alone. The rule planner stepped in for 8, and one vague request was handled in code. The engine line in the saved result file overstates Gemini's share, because the script then recorded a later message's engine. That is fixed for future runs.
+Gemini answered 15 of the 25 first messages alone. In 7 the rule planner took over after Gemini, in 2 Gemini was unavailable, and 1 vague request was handled in code.
 
 **Read these numbers with care.** The 40 intents contain only 13 different sentences, and both the planner and the fixes below were written with them in view, so 100% says little about unseen wording. Trying about a dozen new phrasings on the rule planner found eight it handled badly, such as "a couple of idlis" and "never mind". All eight are fixed, and there are surely more like them.
 
-**What three Gemini runs found.**
+**What five Gemini runs found.**
 
 | Run | Passed | What was wrong | What changed |
 | --- | --- | --- | --- |
 | 1 | 24 of 25 | One empty reply after 8 tool calls. 8 English requests got partly Hinglish replies, and "chicken biryani" became a Chicken Kathi Roll from Biryani Express, though the grader passed those | The planner answers if the model runs out of steps. Code tells the model which language to use. Restaurant names no longer count as dish names. The grader now fails empty and Hinglish replies |
 | 2 | 22 of 25 | Three dead ends offered no dish with a price. Three replies that passed offered dishes and prices that do not exist, such as "Mutton Sukka (₹380)" | After an empty search, the model's text is checked against what the tools returned. If it is not backed by a real dish and price, the planner answers |
-| 3 | 25 of 25 | One model timeout made a reply take 21 seconds | Not fixed yet |
+| 3 | 25 of 25 | One model timeout made a reply take 21 seconds | Each model call gets 6 seconds and all calls in a turn 10, then the planner answers |
+| 4 | 24 of 25 | One request failed with a network error. A review by Claude, GPT and Gemini found what the evals had missed: an allergy named after a dish was in the cart did not remove it, wordings like "I can't eat peanuts" were misread, and a client could raise its own budget | Allergies from the chat are checked again on the whole cart at preview. `max_total` can only lower the budget. The grader now wants a real dish at its real price, and the named dish |
+| 5 | 25 of 25 | The two replies without Gemini took over 10 seconds | Not fixed. It is the cost of waiting for the model first |
 
 The free Gemini tier answered 429 a few times in runs 1 and 2. The planner takes over when that happens.
 
@@ -155,5 +157,6 @@ The free Gemini tier answered 429 a few times in runs 1 and 2. The planner takes
 ## AI usage log
 
 - **Claude Code (Claude Opus 5.6)** researched the approach and wrote the code, tests, eval script and these documents, from the contest brief.
+- **GPT 6.2 Sol and Gemini 4 Neon** reviewed the code together with Claude on 27 Dec. Claude checked their claims, fixed the real ones and dropped the wrong ones.
 - **Checked by running it:** the test suite, the eval script, MCP Inspector, and the web app in Chrome at desktop and phone sizes.
 - **Where AI is deliberately not used:** diet and allergen rules, budgets, the confirmation flow, and deciding whether the user said yes. These are plain code with tests.
