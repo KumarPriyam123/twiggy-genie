@@ -10,6 +10,8 @@ import { emptyState, type ConversationState, type GenieEvent } from "./types";
 
 const MAX_STEPS = 8;
 const HISTORY = 12;
+/** After this long the rule planner answers, because a plain reply now beats a better one later. */
+const TURN_TIMEOUT_MS = 10_000;
 
 function systemPrompt(turn: Turn): string {
   const { user, state } = turn;
@@ -40,9 +42,10 @@ async function runModel(turn: Turn, mcp: TwiggyClient, totals: { input: number; 
     ...turn.state.messages.slice(-HISTORY).map((m) => ({ role: m.role, content: m.text }) as ChatMessage),
   ];
 
+  const deadline = AbortSignal.timeout(TURN_TIMEOUT_MS);
   let model = "";
   for (let step = 0; step < MAX_STEPS; step++) {
-    const stream = chat(messages, tools);
+    const stream = chat(messages, tools, deadline);
     const live = turn.canStreamModel;
     let next = await stream.next();
     while (!next.done) {

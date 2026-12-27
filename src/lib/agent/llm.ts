@@ -88,15 +88,17 @@ async function* streamFrom(provider: Provider, messages: ChatMessage[], tools: u
 
 export class AllProvidersFailed extends Error {}
 
-const TIMEOUT_MS = 15_000;
+/** One call to one provider. Short enough to leave time for the next provider in the same turn. */
+const CALL_TIMEOUT_MS = 6_000;
 
-/** Yields text as it arrives and returns the full reply. Moves to the next provider only if nothing was shown yet. */
-export async function* chat(messages: ChatMessage[], tools: unknown[]): AsyncGenerator<string, Reply> {
+/** Yields text as it arrives and returns the full reply. `deadline` covers every call in the turn. Moves to the next provider only if nothing was shown yet. */
+export async function* chat(messages: ChatMessage[], tools: unknown[], deadline: AbortSignal): AsyncGenerator<string, Reply> {
   const errors: string[] = [];
   for (const provider of providers()) {
+    if (deadline.aborted) break;
     let shown = false;
     try {
-      const stream = streamFrom(provider, messages, tools, AbortSignal.timeout(TIMEOUT_MS));
+      const stream = streamFrom(provider, messages, tools, AbortSignal.any([deadline, AbortSignal.timeout(CALL_TIMEOUT_MS)]));
       let next = await stream.next();
       while (!next.done) {
         shown = true;
@@ -109,5 +111,5 @@ export async function* chat(messages: ChatMessage[], tools: unknown[]): AsyncGen
       if (shown) break;
     }
   }
-  throw new AllProvidersFailed(errors.join(" | ") || "no provider configured");
+  throw new AllProvidersFailed(errors.join(" | ") || (deadline.aborted ? "the turn ran out of time" : "no provider configured"));
 }

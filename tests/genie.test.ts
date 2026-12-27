@@ -206,6 +206,18 @@ describe("with a language model", () => {
     expect(names).toEqual(["add_to_cart", "preview_order"]);
   });
 
+  it("answers with the rule planner when the model hangs", async () => {
+    vi.stubEnv("LLM_BASE_URL", "http://model.local/v1");
+    vi.stubEnv("LLM_MODEL", "fake-model");
+    vi.stubGlobal("fetch", (_: string, init: RequestInit) => new Promise((_resolve, reject) => init.signal!.addEventListener("abort", () => reject(init.signal!.reason))));
+    const { say } = await chatWith({ diet: "veg", city: "Bengaluru" });
+    const started = Date.now();
+    const { names, events } = await say("masala dosa");
+    expect(Date.now() - started).toBeLessThan(8_000);
+    expect(names).toContain("preview_order");
+    expect(events.at(-1)).toMatchObject({ engine: "rules (model unavailable)" });
+  }, 12_000);
+
   it("falls back to the rule planner when every model fails", async () => {
     scriptModel([]);
     const { say } = await chatWith({ diet: "veg", city: "Bengaluru" });
