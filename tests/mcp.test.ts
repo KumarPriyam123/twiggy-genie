@@ -218,6 +218,26 @@ describe("the confirmation flow", () => {
     expect(errorCode(await mcp.call("place_order", { confirmation_id }))).toBe("CART_CHANGED");
   });
 
+  it("withdraws the old preview when a newer one is refused or has a lower limit", async () => {
+    const { mcp } = await session({ diet: "veg", city: "Bengaluru" });
+    await mcp.call("add_to_cart", { dish_id: "D0003" });
+    const first = (await mcp.call("preview_order")).data.confirmation_id;
+    expect(errorCode(await mcp.call("preview_order", { avoid_allergens: ["gluten"] }))).toBe("ALLERGEN_CONFLICT");
+    expect(errorCode(await mcp.call("place_order", { confirmation_id: first }))).toBe("CONFIRMATION_EXPIRED");
+
+    const second = (await mcp.call("preview_order")).data.confirmation_id;
+    expect((await mcp.call("preview_order", { max_total: 1 })).data.needs_second_confirmation).toBe(true);
+    expect(errorCode(await mcp.call("place_order", { confirmation_id: second }))).toBe("CONFIRMATION_EXPIRED");
+  });
+
+  it("accepts a limit with paise, and a huge one", async () => {
+    const { mcp } = await session({ diet: "veg", city: "Bengaluru" });
+    const { total } = (await mcp.call("add_to_cart", { dish_id: "D0001" })).data;
+    expect((await mcp.call("preview_order", { max_total: total - 0.5 })).data.needs_second_confirmation).toBe(true);
+    expect((await mcp.call("preview_order", { max_total: total + 0.5 })).data.needs_second_confirmation).toBe(false);
+    expect((await mcp.call("preview_order", { max_total: 1e15 })).ok).toBe(true);
+  });
+
   it("does not let an older preview order the same cart again", async () => {
     const { mcp } = await session({ diet: "veg" });
     await mcp.call("add_to_cart", { dish_id: "D0001" });

@@ -145,14 +145,15 @@ export async function runTurn({ user, mcp, message, state, emit }: TurnInput): P
 
   // A yes counts only as the direct answer to a preview. Any other message cancels the question.
   const wasPending = state.pending !== undefined;
-  if (!intent.yes) state.pending = undefined;
+  const agreesTo = intent.yesAmount ?? state.pending?.total;
+  if (!intent.yes || agreesTo !== state.pending?.total) state.pending = undefined;
 
   if (state.pending) {
     await confirmOrder(turn);
   } else if (wasPending && saysOnlyNo) {
     state.maxTotal = undefined; // the limit belonged to the order they just turned down
     turn.say("No problem, I haven't ordered anything. Your cart is still here. What would you like to change?");
-  } else if (intent.yes && !wasAsked && (await turn.cart()).items.length > 0) {
+  } else if (intent.yes && (wasPending || !wasAsked) && (await turn.cart()).items.length > 0) {
     await turn.preview(); // "yes" with nothing pending: show what they would be agreeing to
   } else if ((intent.avoidAllergens.length > 0 || intent.diet) && !isSearchable({ ...intent, avoidAllergens: [], vegOnly: false }) && (await turn.cart()).items.length > 0) {
     await turn.preview(); // a new allergy or diet: the preview takes out whatever is no longer safe

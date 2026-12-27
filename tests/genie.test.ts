@@ -63,6 +63,8 @@ describe("reading a message", () => {
     ["I'm not allergic to peanuts, order lemon rice", []],
     ["no allergies, order veg thali", []],
     ["I'm vegan", ["dairy", "egg"]],
+    ["Show my cart. I have a gluten sensitivity.", ["gluten"]],
+    ["I'm coeliac", ["gluten"]],
     ["anything with paneer", []],
     ["don't you have egg biryani?", []],
     ["paneer biryani", []],
@@ -221,6 +223,24 @@ describe("ordering", () => {
     expect((await mcp.call("track_order")).ok).toBe(false);
     await say("yes");
     expect((await mcp.call("track_order")).data.total).toBeGreaterThan(2000);
+  });
+
+  it("takes a yes with an amount only when the amount is right", async () => {
+    const { say } = await chatWith({ diet: "veg", city: "Bengaluru" });
+    const total = /Total ₹(\d+)/.exec((await say("masala dosa")).reply)![1];
+    const wrong = await say("Yes, confirm ₹10");
+    expect(wrong.names).not.toContain("place_order");
+    expect(wrong.reply).toContain(`Total ₹${total}`);
+    expect((await say(`Yes, confirm ₹${total}`)).names).toEqual(["place_order"]);
+  });
+
+  it("does not cancel an order when told not to", async () => {
+    const { say, mcp } = await chatWith({ diet: "veg", city: "Bengaluru" });
+    await say("masala dosa");
+    await say("yes");
+    for (const text of ["Don't cancel my order", "please do not cancel the order", "order cancel mat karo"]) expect((await say(text)).names).toEqual(["track_order"]);
+    expect((await mcp.call("track_order")).data.status).not.toBe("CANCELLED");
+    expect((await say("cancel my order")).names).toContain("cancel_order");
   });
 
   it("does not treat a late yes as consent", async () => {

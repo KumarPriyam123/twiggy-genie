@@ -8,6 +8,8 @@ import { ALLERGEN_WORDS, normaliseAllergens, parseDiet, type Diet } from "../foo
 export interface Intent {
   text: string;
   yes: boolean;
+  /** The amount in "yes, confirm ₹343". It must match the preview, or the yes is for something else. */
+  yesAmount?: number;
   no: boolean;
   /** Words that name food, with fillers, numbers and constraints removed. */
   foodWords: string[];
@@ -71,11 +73,11 @@ const ALLERGEN_LIST = `(${ALLERGEN_ITEM}(?:\\s*(?:,|and|or|aur|&)+\\s*${ALLERGEN
 /** Ways of saying "keep this out of my food". Group 1 is the list of allergens. */
 const AVOID_PATTERNS = [
   new RegExp(`\\b(?:no|without|avoid|skip|bina|minus|free of|free from)\\s+(?:any\\s+)?${ALLERGEN_LIST}\\b`, "g"),
-  new RegExp(`\\b(?:allerg(?:ic|y)|intoleran(?:t|ce)|sensitive|react(?:ion)?)\\s+(?:(?:to|from|of|hai)\\s+)?${ALLERGEN_LIST}\\b`, "g"),
+  new RegExp(`\\b(?:allerg(?:ic|y)|intoleran(?:t|ce)|sensitiv(?:e|ity)|react(?:ion)?)\\s+(?:(?:to|from|of|hai)\\s+)?${ALLERGEN_LIST}\\b`, "g"),
   new RegExp(`(?<!\\byou )\\b(?:can'?t|cannot|can not|don'?t|do not|never|won'?t|shouldn'?t|mustn'?t|unable to|not allowed to)\\s+(?:eat|have|take|want|add|put|include|use|tolerate|digest|like)\\s+(?:any\\s+|the\\s+)?${ALLERGEN_LIST}\\b`, "g"),
   new RegExp(`\\b(?:nothing|avoid|skip|without|no (?:food|dish|dishes|items?)|(?:can'?t|cannot|don'?t|do not|never) (?:eat|have|want))\\s+(?:any(?:thing)?\\s+)?(?:with|containing|that (?:has|have|contains?))\\s+(?:any\\s+)?${ALLERGEN_LIST}\\b`, "g"),
   new RegExp(`\\b${ALLERGEN_LIST}\\s+(?:makes?|gives?|upsets?|triggers?|causes?|kills?|bothers?)\\b`, "g"),
-  new RegExp(`\\b${ALLERGEN_LIST}[ -](?:free|allergy|intoleran(?:t|ce)|(?:se )?allergic|se allergy|nahi|mat)\\b`, "g"),
+  new RegExp(`\\b${ALLERGEN_LIST}[ -](?:free|allergy|intoleran(?:t|ce)|sensitiv(?:e|ity)|(?:se )?allergic|se allergy|nahi|mat)\\b`, "g"),
 ];
 
 /** "I'm not allergic to peanuts" rules nothing out. */
@@ -93,6 +95,7 @@ function findDiet(text: string): Diet | undefined {
 
 function findAllergens(text: string): string[] {
   const lists = AVOID_PATTERNS.flatMap((p) => [...text.matchAll(p)].map((m) => m[1]!));
+  if (/\bco?eliac\b/.test(text)) lists.push("gluten");
   for (const [, phrase] of text.matchAll(ALLERGIC_TO)) {
     // After a comma only a known allergen counts, because "allergic to dairy, masala dosa" goes on to name the order.
     const first = phrase!.split(",")[0]!;
@@ -122,6 +125,7 @@ function findQuantity(text: string): number | undefined {
 
 function findAction(text: string): Intent["action"] {
   if (/\b(track|status|where(?:'s| is)? (?:my|the) (?:order|food)|kahan|kaha hai|kab tak|kitni der|how long)\b/.test(text)) return "track";
+  if (/\b(?:don'?t|do not|never|not|if i|if we)\b[^.,!?]*\bcancel\b|\bcancel (?:mat|nahi)\b/.test(text)) return "track"; // cancelling can't be undone, so show the order instead
   if (/\bcancel\b.*\border\b|\border\b.*\bcancel\b/.test(text)) return "cancel";
   if (/\b(what'?s in (?:it|that|this)|ingredients?|what does it (?:have|contain)|does (?:it|that|this) (?:have|contain)|is (?:it|that|this) (?:safe|veg|vegetarian|jain|spicy))\b/.test(text)) return "describe";
   if (/\b(place|order|buy) (?:it|this) (?:now|right now|without|directly|immediately)\b/.test(text)) return "place";
@@ -166,6 +170,7 @@ export function parseIntent(message: string): Intent {
   return {
     text,
     yes: YES.test(bare) || YES.test(core) || /^(yes|haan|yep|yeah|ok|okay|sure)[, ]+(confirm|go ahead|go for|place|order|do it|kar do|sure)( it| the order| order)?( ₹?\d+)?$/.test(core || bare),
+    yesAmount: Number(/₹? ?(\d+)$/.exec(core)?.[1]) || undefined,
     no: NO.test(bare),
     foodWords,
     cuisine,

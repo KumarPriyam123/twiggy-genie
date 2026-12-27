@@ -67,6 +67,11 @@ async function checkedCart(tx: Queryable, user: User, alsoAvoid: string[] = []):
   return readCart(tx, eater);
 }
 
+/** Ends every confirmation this user has not used yet. */
+async function withdrawConfirmations(tx: Queryable, user: User): Promise<void> {
+  await tx.query("UPDATE confirmations SET expires_at = now() WHERE user_id = $1 AND used_at IS NULL AND expires_at > now()", [user.id]);
+}
+
 async function createConfirmation(
   tx: Queryable,
   user: User,
@@ -83,14 +88,26 @@ async function createConfirmation(
   return { id, expiresAt: new Date(row!.expires_at).toISOString() };
 }
 
-/** maxTotal is a limit the user gave for this order. It can lower the profile budget, never raise it, or an assistant could switch the check off. */
+/** The largest limit the integer column can hold. */
+const MAX_LIMIT = 2_147_483_647;
+
+/**
+ * maxTotal is a limit the user gave for this order. It can lower the profile budget, never raise it, or an assistant could switch the check off.
+ * Asking for a new preview withdraws every earlier one, also when the new one is refused.
+ */
 export async function previewOrder(user: User, maxTotal?: number, avoidAllergens?: string[]): Promise<Preview> {
   const db = await getDb();
-  return db.transaction(async (tx) => {
+  // As in placeOrder, a refusal is returned and thrown after the commit, or the withdrawal would be undone.
+  const outcome = await db.transaction<Preview | TwiggyError>(async (tx) => {
     await lockUser(tx, user.id);
-    const cart = await checkedCart(tx, user, avoidAllergens);
+    await withdrawConfirmations(tx, user);
+    const cart = await checkedCart(tx, user, avoidAllergens).catch((error: unknown) => {
+      if (error instanceof TwiggyError) return error;
+      throw error;
+    });
+    if (cart instanceof TwiggyError) return cart;
     const limits = [maxTotal, user.budget].filter((limit) => limit != null);
-    const spendingLimit = limits.length > 0 ? Math.min(...limits) : null;
+    const spendingLimit = limits.length > 0 ? Math.min(Math.floor(Math.min(...limits)), MAX_LIMIT) : null;
     const reasons = secondConfirmationReasons(cart.total, spendingLimit);
     const { id, expiresAt } = await createConfirmation(tx, user, cart, spendingLimit, false);
     return {
@@ -107,6 +124,8 @@ export async function previewOrder(user: User, maxTotal?: number, avoidAllergens
           : "Show the user the items, total and address. Call place_order only after they say yes.",
     };
   });
+  if (outcome instanceof TwiggyError) throw outcome;
+  return outcome;
 }
 
 export async function placeOrder(user: User, confirmationId: string): Promise<Order> {
@@ -135,7 +154,7 @@ export async function placeOrder(user: User, confirmationId: string): Promise<Or
       throw new TwiggyError("CONFIRMATION_USED", "That confirmation id was already used. Nothing new was ordered.", { order_id: confirmation.order_id });
     }
     if (confirmation.expired) {
-      throw new TwiggyError("CONFIRMATION_EXPIRED", "That confirmation has expired. Call preview_order again and ask the user again.");
+      throw new TwiggyError("CONFIRMATION_EXPIRED", "That confirmation has expired, or a newer preview replaced it. Call preview_order again and ask the user again.");
     }
 
     const cart = await checkedCart(tx, user);
@@ -155,8 +174,8 @@ export async function placeOrder(user: User, confirmationId: string): Promise<Or
       );
     }
 
-    // An older preview of the same cart must not be able to order it a second time.
-    await tx.query("UPDATE confirmations SET expires_at = now() WHERE user_id = $1 AND used_at IS NULL", [user.id]);
+    // No other open confirmation may order the same cart a second time.
+    await withdrawConfirmations(tx, user);
 
     const orderId = newId("ord");
     await tx.query(
