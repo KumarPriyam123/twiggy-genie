@@ -105,15 +105,15 @@ The REST API uses the same functions and the same token: `GET /api/restaurants`,
 `npm run eval` plays all 40 sample intents against a running server over HTTP, each with a fresh user, including saying "yes" where an order is expected. The grader checks every cart against the raw dataset files, so it does not trust the app's own claim that a dish is safe.
 
 <!-- eval:start -->
-Gemini measured on 27 Dec 2026, on the version that is live. The planner still passes 40 of 40 on that version; its other figures are from 26 Dec.
+Measured on 27 Dec 2026. Gemini ran against commit `ce41747`, before the second review on the same day. The planner figures are from the version after it.
 
 | Measure | Gemini 3.5 Flash-Lite, live site, first 25 intents | Rule planner only, local build, all 40 intents |
 | --- | --- | --- |
 | Task success | 25 of 25 (100%) | 40 of 40 (100%) |
 | Intents with a constraint violation | 0 | 0 |
-| Average tool calls per task | 4.2 | 3.7 |
+| Average tool calls per task | 4.2 | 3.8 |
 | First reply latency, median | 4067 ms | 32 ms |
-| First reply latency, 95th percentile | 10489 ms | 81 ms |
+| First reply latency, 95th percentile | 10489 ms | 61 ms |
 | Average tokens per task | 4808 in, 63 out | none |
 | Average cost per task | about $0.0016 at paid prices ($0.30 in, $2.50 out per million), $0 on the free tier | $0 |
 <!-- eval:end -->
@@ -134,6 +134,8 @@ Gemini answered 15 of the 25 first messages alone. In 7 the rule planner took ov
 
 The free Gemini tier answered 429 a few times in runs 1 and 2. The planner takes over when that happens.
 
+**What a second review found.** Claude, GPT and Gemini looked again, this time for orders the evals never try. A client that sent "dairy products" or "cashew nuts" as an allergy got past the check, because only single words were known. "I'm vegetarian" was forgotten after one message. An allergy to mushrooms was ignored without a word. All three are fixed and tested: phrases are read word by word, the diet is kept for the chat and enforced by the server, and Genie says when the menu has no data on an allergy.
+
 **An earlier failure, with the rule planner.** The first full run scored 39 of 40. Intent 34, "a dessert under 150" with a tree nut allergy in Hyderabad, got "I couldn't find Desserts" and a dead end. The dataset has no dessert restaurant in Hyderabad, and nothing else there was safe and under ₹150. Genie relaxed the price and the cuisine separately, but never both. It now does that as a last step, and says plainly that nothing fits under ₹150 before offering the closest dishes.
 
 ## Feature status
@@ -152,11 +154,12 @@ The free Gemini tier answered 429 a few times in runs 1 and 2. The planner takes
 | Bonus: voice | Done in browsers with the Web Speech API, such as Chrome |
 | Bonus: Hinglish | Done for common phrases, and through the model |
 | Bonus: time-of-day suggestions | Done |
-| Bonus: group orders, weather | Not built |
+| Bonus: weather-aware suggestions | Done with Open-Meteo. If it is slow or down, the hour decides |
+| Bonus: group orders | Not built |
 
 ## AI usage log
 
 - **Claude Code (Claude Opus 5.6)** researched the approach and wrote the code, tests, eval script and these documents, from the contest brief.
-- **GPT 6.2 Sol and Gemini 4 Neon** reviewed the code together with Claude on 27 Dec. Claude checked their claims, fixed the real ones and dropped the wrong ones.
+- **GPT 6.2 Sol and Gemini 4 Neon** reviewed the code together with Claude, twice, on 27 Dec. Claude checked their claims, fixed the real ones and dropped the wrong ones.
 - **Checked by running it:** the test suite, the eval script, MCP Inspector, and the web app in Chrome at desktop and phone sizes.
 - **Where AI is deliberately not used:** diet and allergen rules, budgets, the confirmation flow, and deciding whether the user said yes. These are plain code with tests.

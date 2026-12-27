@@ -82,7 +82,7 @@ If a turn changed the cart, code always shows a preview at the end. Its items an
 | Risk | What stops it |
 | --- | --- |
 | Allergen or diet mistake | Checked on add, on preview and on place. Search never returns unsafe dishes |
-| Allergy mentioned only in chat | Read by `intent.ts` and added to every search and add, even if the model leaves it out |
+| Allergy or diet mentioned only in chat | Read by `intent.ts`, kept for the whole chat, and added to every search, add and preview, even if the model leaves it out. The tools' `diet` input can only make the profile stricter |
 | Incomplete dataset | "Fish Fry" lists no allergens, so dish names are checked too. For an allergen with no data, the cart warns instead of claiming safety |
 | Overspending | A second confirmation above ₹2,000 or over the limit |
 | Injected descriptions | Text aimed at assistants is withheld. If some gets through, no tool sets an address or a price, and ordering still needs the confirmation |

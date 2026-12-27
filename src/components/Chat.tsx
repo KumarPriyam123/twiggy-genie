@@ -154,7 +154,7 @@ export function Chat({ city, order, onCart, onOrder }: { city: string; order: Or
     void send(draft);
   }
 
-  const starters = [idea.prompt, "Something spicy under ₹300 in 30 minutes", "Mujhe kuch halka chahiye", "My usual, please"];
+  const starters = [idea.prompt, "Something spicy under ₹300 in 30 minutes", "Mujhe kuch halka chahiye", "I'm allergic to dairy. Paneer butter masala, please"];
 
   return (
     <main className="chat">

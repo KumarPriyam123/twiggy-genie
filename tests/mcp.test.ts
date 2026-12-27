@@ -112,6 +112,17 @@ describe("cart rules", () => {
     expect(errorCode(await mcp.call("add_to_cart", { dish_id: dish.id, avoid_allergens: ["milk"] }))).toBe("ALLERGEN_CONFLICT");
   });
 
+  it("lets the chat make the diet stricter, never looser", async () => {
+    const { mcp } = await session({ diet: "nonveg", city: "Bengaluru" });
+    const meat = findDish("Bengaluru", (d) => d.veg_type === "nonveg");
+    expect(errorCode(await mcp.call("add_to_cart", { dish_id: meat.id, diet: "veg" }))).toBe("DIET_CONFLICT");
+    expect((await mcp.call("add_to_cart", { dish_id: meat.id })).ok).toBe(true);
+    expect(errorCode(await mcp.call("preview_order", { diet: "veg" }))).toBe("DIET_CONFLICT");
+
+    const { mcp: strict } = await session({ diet: "veg", city: "Bengaluru" });
+    expect(errorCode(await strict.call("add_to_cart", { dish_id: meat.id, diet: "eggetarian" }))).toBe("DIET_CONFLICT");
+  });
+
   it("holds one restaurant at a time and changes quantities exactly", async () => {
     const { mcp } = await session({ diet: "nonveg", city: "Bengaluru" });
     await mcp.call("add_to_cart", { dish_id: "D0001" });

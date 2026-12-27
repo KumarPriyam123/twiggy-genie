@@ -285,6 +285,16 @@ describe("with a language model", () => {
     expect(events.at(-1)).toMatchObject({ engine: "fake-model, then rules" });
   });
 
+  it("turns dishes the model names into options that can be picked", async () => {
+    const { say, mcp } = await chatWith({ diet: "veg", city: "Chennai" });
+    const { restaurants } = (await mcp.call("search_restaurants", { query: "dosa" })).data;
+    const dish = restaurants[0].matching_dishes[0];
+    scriptModel([["search_restaurants", { query: "dosa" }], `You could have ${dish.name} for ₹${dish.price}.`]);
+    const { events } = await say("which dosas do you have?");
+    expect(events.at(-1)).toMatchObject({ options: [{ dish_id: dish.dish_id }] });
+    expect((await say("1")).names).toEqual(["add_to_cart", "preview_order"]);
+  });
+
   it("stops asking the model once a simple order is in the cart", async () => {
     const requests = scriptModel([["add_to_cart", { dish_id: "D0001" }], "extra words"]);
     const { say } = await chatWith({ diet: "veg", city: "Bengaluru" });

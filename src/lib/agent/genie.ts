@@ -156,12 +156,16 @@ export async function runTurn({ user, mcp, message, state, emit }: TurnInput): P
     await turn.preview(); // "yes" with nothing pending: show what they would be agreeing to
   } else if ((intent.avoidAllergens.length > 0 || intent.diet) && !isSearchable({ ...intent, avoidAllergens: [], vegOnly: false }) && (await turn.cart()).items.length > 0) {
     await turn.preview(); // a new allergy or diet: the preview takes out whatever is no longer safe
+  } else if (intent.choice && state.options[intent.choice - 1]) {
+    await plan(turn); // a tapped or numbered option is exact, so no model is needed
+    await turn.previewIfChanged();
   } else if (isVagueOrder(intent) && !wasAsked && !wasPending) {
     turn.ask(clarifyingQuestion(turn));
   } else {
     if (providers().length > 0) {
       try {
         engine = await runModel(turn, mcp, totals);
+        turn.offerMentioned();
       } catch (error) {
         if (!(error instanceof AllProvidersFailed)) throw error;
         console.warn("Genie is using the rule planner:", error.message);

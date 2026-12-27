@@ -34,6 +34,7 @@ export class Turn {
   private cartHasWarnings = false;
   /** What the tools showed in this turn. A model may only quote dishes and prices from here. */
   private readonly dishesSeen = new Set<string>();
+  private readonly optionsSeen: DishOption[] = [];
   private readonly pricesSeen = new Set<number>();
   private hitDeadEnd = false;
   readonly startedAt = Date.now();
@@ -85,6 +86,9 @@ export class Turn {
     for (const dish of found) {
       this.dishesSeen.add(dish.name.toLowerCase().replace(/ \(.*\)$/, ""));
       this.pricesSeen.add(dish.price);
+    }
+    for (const { name: restaurant, matching_dishes } of data.restaurants ?? []) {
+      for (const { dish_id, name, price } of matching_dishes as DishView[]) this.optionsSeen.push({ dish_id, name, price, restaurant });
     }
     for (const item of data.items ?? []) this.pricesSeen.add(item.unit_price).add(item.line_total);
     for (const usual of data.usuals ?? []) this.pricesSeen.add(usual.price);
@@ -172,6 +176,21 @@ export class Turn {
   /** Called at the end of every turn: a changed cart is always previewed before anything else can happen. */
   async previewIfChanged(): Promise<void> {
     if (this.cartNeedsPreview) await this.preview();
+  }
+
+  /** Turns the dishes a model wrote about into buttons: only real ones, named with their own price. */
+  offerMentioned(): void {
+    if (this.cartNeedsPreview || this.offered.length > 0) return;
+    const text = this.reply.toLowerCase();
+    const mentions = this.optionsSeen.flatMap((option) => {
+      const at = text.indexOf(option.name.toLowerCase().replace(/ \(.*\)$/, ""));
+      const price = new RegExp(`₹\\s?${option.price}\\b`).test(text.slice(at, at + 120).replace(/(\d),(\d)/g, "$1$2"));
+      return at >= 0 && price ? [{ option, at }] : [];
+    });
+    const inOrder = mentions.toSorted((a, b) => a.at - b.at).filter((m, n, all) => all.findIndex((other) => other.at === m.at) === n);
+    this.offered = inOrder.slice(0, 3).map((m) => m.option);
+    this.state.options = this.offered;
+    this.state.optionQuantity = this.intent.quantity ?? 1;
   }
 
   offer(intro: string, options: DishOption[]): void {
