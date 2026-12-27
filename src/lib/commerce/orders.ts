@@ -4,6 +4,7 @@ import { CANCELLABLE, CONFIRMATION_TTL_MINUTES, HIGH_VALUE_LIMIT, ORDER_TIMELINE
 import { getDb, type Queryable } from "../db";
 import { TwiggyError } from "../errors";
 import { assertOrderable, cartRows, lockUser, readCart, type Cart } from "./cart";
+import { allergenConflicts } from "../food-rules";
 import { getRestaurant } from "./catalog";
 
 export type OrderStatus = (typeof ORDER_TIMELINE)[number]["status"] | "CANCELLED";
@@ -36,8 +37,8 @@ export interface Order {
 const newId = (prefix: string) => `${prefix}_${randomBytes(12).toString("base64url")}`;
 
 /** Fingerprint of exactly what the user was shown. Any change to it makes the confirmation useless. */
-function cartFingerprint(cart: Cart, deliverTo: string): string {
-  const shown = [cart.restaurant?.restaurant_id, deliverTo, ...cart.items.map((i) => [i.dish_id, i.quantity, i.unit_price])];
+function cartFingerprint(cart: Cart, user: User): string {
+  const shown = [cart.restaurant?.restaurant_id, user.address, user.budget, ...cart.items.map((i) => [i.dish_id, i.quantity, i.unit_price])];
   return createHash("sha256").update(JSON.stringify(shown)).digest("hex");
 }
 
@@ -50,10 +51,16 @@ export function secondConfirmationReasons(total: number, spendingLimit: number |
 }
 
 /** Runs every rule again on the whole cart. The profile or the restaurant may have changed since the add. */
-async function checkedCart(tx: Queryable, user: User): Promise<Cart> {
+async function checkedCart(tx: Queryable, user: User, alsoAvoid: string[] = []): Promise<Cart> {
   const rows = await cartRows(tx, user.id);
   if (!rows[0]) throw new TwiggyError("CART_EMPTY", "The cart is empty. Add a dish first.");
   const restaurant = await getRestaurant(tx, rows[0].restaurant_id);
+  const unsafe = rows.filter((dish) => allergenConflicts(dish, [...user.allergens, ...alsoAvoid]).length > 0);
+  if (unsafe.length > 0) {
+    throw new TwiggyError("ALLERGEN_CONFLICT", `The cart has ${unsafe.map((d) => d.name).join(" and ")}, which this user must avoid. Remove it, then preview again.`, {
+      dish_ids: unsafe.map((d) => d.id),
+    });
+  }
   for (const dish of rows) assertOrderable(user, dish, restaurant);
   return readCart(tx, user);
 }
@@ -69,18 +76,19 @@ async function createConfirmation(
   const [row] = await tx.query<{ expires_at: Date }>(
     `INSERT INTO confirmations (id, user_id, cart_hash, total, spending_limit, is_second_step, expires_at)
      VALUES ($1, $2, $3, $4, $5, $6, now() + $7 * interval '1 minute') RETURNING expires_at`,
-    [id, user.id, cartFingerprint(cart, user.address), cart.total, spendingLimit, isSecondStep, CONFIRMATION_TTL_MINUTES],
+    [id, user.id, cartFingerprint(cart, user), cart.total, spendingLimit, isSecondStep, CONFIRMATION_TTL_MINUTES],
   );
   return { id, expiresAt: new Date(row!.expires_at).toISOString() };
 }
 
-/** maxTotal is a limit the user gave for this order. It replaces the profile budget. */
-export async function previewOrder(user: User, maxTotal?: number): Promise<Preview> {
+/** maxTotal is a limit the user gave for this order. It can lower the profile budget, never raise it, or an assistant could switch the check off. */
+export async function previewOrder(user: User, maxTotal?: number, avoidAllergens?: string[]): Promise<Preview> {
   const db = await getDb();
   return db.transaction(async (tx) => {
     await lockUser(tx, user.id);
-    const cart = await checkedCart(tx, user);
-    const spendingLimit = maxTotal ?? user.budget;
+    const cart = await checkedCart(tx, user, avoidAllergens);
+    const limits = [maxTotal, user.budget].filter((limit) => limit != null);
+    const spendingLimit = limits.length > 0 ? Math.min(...limits) : null;
     const reasons = secondConfirmationReasons(cart.total, spendingLimit);
     const { id, expiresAt } = await createConfirmation(tx, user, cart, spendingLimit, false);
     return {
@@ -129,8 +137,8 @@ export async function placeOrder(user: User, confirmationId: string): Promise<Or
     }
 
     const cart = await checkedCart(tx, user);
-    if (cartFingerprint(cart, user.address) !== confirmation.cart_hash) {
-      throw new TwiggyError("CART_CHANGED", "The cart changed after the preview. Call preview_order again and show the user the new total.");
+    if (cartFingerprint(cart, user) !== confirmation.cart_hash) {
+      throw new TwiggyError("CART_CHANGED", "The cart, address or budget changed after the preview. Call preview_order again and show the user the new total.");
     }
 
     await tx.query("UPDATE confirmations SET used_at = now() WHERE id = $1", [confirmationId]);
@@ -144,6 +152,9 @@ export async function placeOrder(user: User, confirmationId: string): Promise<Or
         { confirmation_id: second.id, expires_at: second.expiresAt, total: cart.total, reasons },
       );
     }
+
+    // An older preview of the same cart must not be able to order it a second time.
+    await tx.query("UPDATE confirmations SET expires_at = now() WHERE user_id = $1 AND used_at IS NULL", [user.id]);
 
     const orderId = newId("ord");
     await tx.query(

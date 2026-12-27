@@ -62,13 +62,16 @@ const FOOD_SYNONYMS: Record<string, string> = {
   anda: "egg", eggs: "egg", chawal: "rice", daal: "dal", manchuria: "manchurian", dosas: "dosa", idly: "idli", rolls: "roll",
 };
 
-const ALLERGEN_ITEM = `(?:${ALLERGEN_WORDS.map((w) => w.replace("_", "[ -]?")).join("|")})s?`;
+/** Not allergens, but people rule them out the same way. The name check in food-rules.ts keeps them out. */
+const INGREDIENT_WORDS = ["paneer", "chicken", "mutton"];
+const ALLERGEN_ITEM = `(?:${[...ALLERGEN_WORDS, ...INGREDIENT_WORDS].map((w) => w.replace("_", "[ -]?")).join("|")})s?`;
 const ALLERGEN_LIST = `(${ALLERGEN_ITEM}(?:\\s*(?:,|and|or|aur|&)+\\s*${ALLERGEN_ITEM})*)`;
 /** Ways of saying "keep this out of my food". Group 1 is the list of allergens. */
 const AVOID_PATTERNS = [
   new RegExp(`\\b(?:no|without|avoid|skip|bina|minus|free of|free from)\\s+(?:any\\s+)?${ALLERGEN_LIST}\\b`, "g"),
-  new RegExp(`\\ballerg(?:ic|y)\\s+(?:(?:to|from|of|hai)\\s+)?${ALLERGEN_LIST}\\b`, "g"),
-  new RegExp(`\\b${ALLERGEN_LIST}[ -](?:free|allergy|(?:se )?allergic|se allergy|nahi|mat)\\b`, "g"),
+  new RegExp(`\\b(?:allerg(?:ic|y)|intoleran(?:t|ce)|sensitive|react(?:ion)?)\\s+(?:(?:to|from|of|hai)\\s+)?${ALLERGEN_LIST}\\b`, "g"),
+  new RegExp(`(?<!\\byou )\\b(?:can'?t|cannot|can not|don'?t|do not|never|won'?t|shouldn'?t|mustn'?t|unable to|not allowed to)\\s+(?:eat|have|take|want|add|put|include|use|tolerate|digest|like)\\s+(?:any\\s+|the\\s+)?${ALLERGEN_LIST}\\b`, "g"),
+  new RegExp(`\\b${ALLERGEN_LIST}[ -](?:free|allergy|intoleran(?:t|ce)|(?:se )?allergic|se allergy|nahi|mat)\\b`, "g"),
 ];
 
 function findAllergens(text: string): string[] {
@@ -111,7 +114,7 @@ function findAction(text: string): Intent["action"] {
 }
 
 export function parseIntent(message: string): Intent {
-  const text = message.toLowerCase().replace(/(\d),(\d{3})\b/g, "$1$2").replace(/[“”"]/g, "").replace(/\s+/g, " ").trim();
+  const text = message.toLowerCase().replace(/(\d),(\d{3})\b/g, "$1$2").replace(/[“”"]/g, "").replace(/’/g, "'").replace(/\s+/g, " ").trim();
   const bare = text.replace(/[.!,]+/g, " ").replace(/\s+/g, " ").trim();
   const core = bare.replace(YES_FILLER, " ").replace(/\s+/g, " ").trim();
   const avoidAllergens = findAllergens(text);

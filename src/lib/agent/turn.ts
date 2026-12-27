@@ -102,7 +102,7 @@ export class Turn {
   /** Every tool call goes through here, so facts from the chat are enforced even if the model forgets them. */
   async call(name: string, args: Record<string, unknown> = {}): Promise<ToolResult> {
     const enforced = { ...args };
-    if ((name === "search_restaurants" || name === "add_to_cart") && this.state.avoid.length > 0) {
+    if (["search_restaurants", "add_to_cart", "preview_order"].includes(name) && this.state.avoid.length > 0) {
       enforced.avoid_allergens = [...new Set([...((args.avoid_allergens as string[]) ?? []), ...this.state.avoid])];
     }
     if (name === "preview_order" && this.state.maxTotal !== undefined) enforced.max_total = this.state.maxTotal;
@@ -132,6 +132,7 @@ export class Turn {
   async preview(): Promise<boolean> {
     this.cartNeedsPreview = false;
     const result = await this.call("preview_order");
+    if (result.data.error?.code === "ALLERGEN_CONFLICT") return this.dropUnsafe(result.data.error.dish_ids);
     if (!result.ok) {
       this.say(result.data.error.message);
       return false;
@@ -151,6 +152,18 @@ export class Turn {
       this.say(this.hinglish ? "Order kar doon? **Haan** boliye toh place kar deta hoon." : "Shall I place it? Say **yes** to confirm.");
     }
     return true;
+  }
+
+  /** The user named an allergy after the dish was already in the cart. */
+  private async dropUnsafe(dishIds: string[]): Promise<boolean> {
+    const before = await this.cart();
+    const names = before.items.filter((i) => dishIds.includes(i.dish_id)).map((i) => i.name);
+    for (const dish_id of dishIds) await this.call("update_cart", { dish_id, quantity: 0 });
+    this.cartNeedsPreview = false;
+    this.say(`I took ${names.join(" and ")} out of your cart, because you need to avoid ${names.length > 1 ? "them" : "it"}.`);
+    if (before.items.length > names.length) return this.preview();
+    this.ask("What would you like instead?");
+    return false;
   }
 
   /** Called at the end of every turn: a changed cart is always previewed before anything else can happen. */

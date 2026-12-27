@@ -47,6 +47,18 @@ describe("reading a message", () => {
     ["a dessert under 1,500", { cuisine: "Desserts", maxTotal: 1500 }],
   ])("understands %j", (message, expected) => expect(parseIntent(message)).toMatchObject(expected));
 
+  it.each([
+    ["I can't eat peanuts", ["peanut"]],
+    ["I'm lactose intolerant", ["dairy"]],
+    ["please don't add any eggs", ["egg"]],
+    ["intolerant to gluten", ["gluten"]],
+    ["something without paneer", ["paneer"]],
+    ["don't you have egg biryani?", []],
+    ["paneer biryani", []],
+  ])("reads what to avoid in: %s", (text, avoid) => {
+    expect(parseIntent(text).avoidAllergens).toEqual(avoid);
+  });
+
   it("counts only a plain yes as a yes", () => {
     for (const yes of ["yes", "Yes!", "yes please", "haan", "ok go ahead", "place the order", "sure, go for it"]) expect(parseIntent(yes).yes, yes).toBe(true);
     for (const other of ["yes but make it two", "yes, add a lassi", "no", "yesterday's order", "is it ok?", "okay what about dosa"]) {
@@ -109,6 +121,27 @@ describe("ordering", () => {
     const { reply } = await say("chicken biryani for two");
     expect(reply).toContain("no chicken biryani");
     expect((await mcp.call("view_cart")).data.items).toEqual([]);
+  });
+
+  it.each(["I'm allergic to peanuts, show my cart", "I can't eat peanuts", "I’m allergic to peanuts"])("takes an unsafe dish out of the cart after: %s", async (allergy) => {
+    const { say, mcp } = await chatWith({ diet: "veg", city: "Bengaluru" });
+    const { data } = await mcp.call("search_restaurants", { query: "peanut chikki" });
+    const inCart = data.restaurants[0]?.matching_dishes[0] ?? (await mcp.call("search_restaurants", { query: "lemon rice" })).data.restaurants[0].matching_dishes[0];
+    await mcp.call("add_to_cart", { dish_id: inCart.dish_id });
+    expect(inCart.allergens).toContain("peanut");
+    const { reply } = await say(allergy);
+    expect(reply).toContain("out of your cart");
+    await say("yes");
+    expect((await mcp.call("view_cart")).data.items.map((i: any) => i.dish_id)).not.toContain(inCart.dish_id);
+    expect((await mcp.call("track_order")).ok).toBe(false);
+  });
+
+  it("forgets a price limit once the user turns that order down", async () => {
+    const { say, state } = await chatWith({ diet: "veg", city: "Pune" });
+    await say("vada pav under 100");
+    expect(state.maxTotal).toBe(100);
+    await say("no");
+    expect(state.maxTotal).toBeUndefined();
   });
 
   it("asks one question, then decides", async () => {

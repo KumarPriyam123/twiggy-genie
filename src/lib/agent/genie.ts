@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { User } from "../auth";
 import { getDb } from "../db";
 import type { TwiggyClient } from "../mcp/client";
-import { isSimpleOrder, isVagueOrder, parseIntent } from "./intent";
+import { isSearchable, isSimpleOrder, isVagueOrder, parseIntent } from "./intent";
 import { AllProvidersFailed, chat, providers, type ChatMessage } from "./llm";
 import { clarifyingQuestion, plan } from "./planner";
 import { Turn } from "./turn";
@@ -148,9 +148,12 @@ export async function runTurn({ user, mcp, message, state, emit }: TurnInput): P
   if (state.pending) {
     await confirmOrder(turn);
   } else if (wasPending && saysOnlyNo) {
+    state.maxTotal = undefined; // the limit belonged to the order they just turned down
     turn.say("No problem, I haven't ordered anything. Your cart is still here. What would you like to change?");
   } else if (intent.yes && !wasAsked && (await turn.cart()).items.length > 0) {
     await turn.preview(); // "yes" with nothing pending: show what they would be agreeing to
+  } else if (intent.avoidAllergens.length > 0 && !isSearchable({ ...intent, avoidAllergens: [] }) && (await turn.cart()).items.length > 0) {
+    await turn.preview(); // a new allergy: the preview takes out whatever is no longer safe
   } else if (isVagueOrder(intent) && !wasAsked && !wasPending) {
     turn.ask(clarifyingQuestion(turn));
   } else {

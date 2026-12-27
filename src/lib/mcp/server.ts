@@ -134,12 +134,13 @@ export function buildMcpServer(user: User): McpServer {
       title: "Preview the order",
       description: `Checks the cart again and returns a confirmation_id valid for ${CONFIRMATION_TTL_MINUTES} minutes. Nothing is ordered. Show the user the items, total and address, then stop and wait for their answer.`,
       inputSchema: z.object({
-        max_total: z.number().positive().optional().describe("The spending limit the user gave for this order, in rupees. Replaces their usual budget"),
+        max_total: z.number().positive().optional().describe("The spending limit the user gave for this order, in rupees. It can lower their usual budget, not raise it"),
+        avoid_allergens: avoidAllergens,
       }),
       outputSchema: previewOutput,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    ({ max_total }) => respond(() => previewOrder(user, max_total)),
+    ({ max_total, avoid_allergens }) => respond(() => previewOrder(user, max_total, avoid_allergens)),
   );
 
   server.registerTool(

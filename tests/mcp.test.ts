@@ -187,6 +187,34 @@ describe("the confirmation flow", () => {
     const placed = await mcp.call("place_order", { confirmation_id: refused.data.error.confirmation_id });
     expect(placed.data).toMatchObject({ status: "PLACED", total: 343 * quantity });
   });
+
+  it("does not let max_total raise the budget, or a lower budget slip past an old preview", async () => {
+    const { user, mcp } = await session({ diet: "veg", budget: 300 });
+    await mcp.call("add_to_cart", { dish_id: "D0001" });
+    expect((await mcp.call("preview_order", { max_total: 100_000 })).data.needs_second_confirmation).toBe(true);
+
+    await updateProfile(user.id, { ...user, budget: 500 });
+    const { confirmation_id } = (await mcp.call("preview_order")).data;
+    await updateProfile(user.id, { ...user, budget: 200 });
+    expect(errorCode(await mcp.call("place_order", { confirmation_id }))).toBe("CART_CHANGED");
+  });
+
+  it("does not let an older preview order the same cart again", async () => {
+    const { mcp } = await session({ diet: "veg" });
+    await mcp.call("add_to_cart", { dish_id: "D0001" });
+    const older = (await mcp.call("preview_order")).data.confirmation_id;
+    const newer = (await mcp.call("preview_order")).data.confirmation_id;
+    expect((await mcp.call("place_order", { confirmation_id: newer })).ok).toBe(true);
+    await mcp.call("add_to_cart", { dish_id: "D0001" });
+    expect(errorCode(await mcp.call("place_order", { confirmation_id: older }))).toBe("CONFIRMATION_EXPIRED");
+  });
+
+  it("checks allergies from the chat again at preview", async () => {
+    const { mcp } = await session({ diet: "veg" });
+    await mcp.call("add_to_cart", { dish_id: "D0003" });
+    const refused = await mcp.call("preview_order", { avoid_allergens: ["gluten"] });
+    expect(refused.data.error).toMatchObject({ code: "ALLERGEN_CONFLICT", dish_ids: ["D0003"] });
+  });
 });
 
 describe("order lifecycle", () => {
