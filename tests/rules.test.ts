@@ -95,6 +95,21 @@ describe("orders", () => {
   });
 });
 
+describe("allergen phrases", () => {
+  it.each([
+    ["dairy products", ["dairy"]],
+    ["cashew nuts", ["tree_nut"]],
+    ["shell fish", ["shellfish"]],
+    ["sea food", ["shellfish", "fish"]],
+    ["soybean", ["soy"]],
+    ["peanut allergy", ["peanut"]],
+    ["tree nuts", ["tree_nut"]],
+    ["peanuts and milk", ["peanut", "dairy"]],
+    ["wheat flour", ["gluten"]],
+    ["mustard seeds", ["mustard_seeds"]],
+  ])("reads %s", (phrase, ids) => expect(normaliseAllergens([phrase])).toEqual(ids));
+});
+
 describe("suggestions", () => {
   const evening = new Date("2026-12-27T14:30:00Z"); // 8 PM in India
 

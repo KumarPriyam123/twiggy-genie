@@ -3,7 +3,7 @@
  * Genie enforces these whatever the language model decides, and the rule planner runs on them alone.
  * Understands English and common Hinglish.
  */
-import { ALLERGEN_WORDS, normaliseAllergens } from "../food-rules";
+import { ALLERGEN_WORDS, normaliseAllergens, parseDiet, type Diet } from "../food-rules";
 
 export interface Intent {
   text: string;
@@ -17,6 +17,8 @@ export interface Intent {
   maxTotal?: number;
   maxEta?: number;
   avoidAllergens: string[];
+  /** A diet the user states about themselves, as opposed to "veg biryani". */
+  diet?: Diet;
   vegOnly: boolean;
   jainOnly: boolean;
   minSpice?: number;
@@ -76,8 +78,27 @@ const AVOID_PATTERNS = [
   new RegExp(`\\b${ALLERGEN_LIST}[ -](?:free|allergy|intoleran(?:t|ce)|(?:se )?allergic|se allergy|nahi|mat)\\b`, "g"),
 ];
 
+/** "I'm not allergic to peanuts" rules nothing out. */
+const NOT_ALLERGIC = new RegExp(`\\b(?:not|isn't|aren't|no longer|never been|don't have|do not have|no)\\s+(?:an?\\s+|any\\s+)?(?:allerg(?:ic|y|ies)|intoleran(?:t|ce))(?:\\s+(?:to|of))?(?:\\s+${ALLERGEN_LIST})?\\b`, "g");
+/** The free text after "allergic to", for things outside the known list, such as mushrooms or sesame. */
+const ALLERGIC_TO = /\ballerg(?:ic|y) to ([a-z ,&]+?)(?=\s*(?:[.;!?₹\d]|$|,?\s*(?:and |so |but |please )*(?:i|we|my|he|she|they|order|get|find|show|give|add|want|need|can|could|suggest|something|anything|what|under|for|in|from|please|so|but|make|remove|swap)\b))/g;
+const NOT_AN_ALLERGEN = /^(?:it|that|this|them|any|some|all|most|the|food|foods|stuff|things?|products?|items?)$/;
+
+const DIET_STATEMENT = /\b(?:i'?m|i am|we'?re|we are|main|mai|hum)\s+(?:an?\s+|also\s+|pure\s+|strict(?:ly)?\s+|actually\s+|now\s+)*(vegetarian|veg|jain|eggetarian|vegan)\b/;
+
+function findDiet(text: string): Diet | undefined {
+  const stated = DIET_STATEMENT.exec(text)?.[1];
+  return stated ? (parseDiet(stated === "vegan" ? "veg" : stated) ?? undefined) : undefined;
+}
+
 function findAllergens(text: string): string[] {
   const lists = AVOID_PATTERNS.flatMap((p) => [...text.matchAll(p)].map((m) => m[1]!));
+  for (const [, phrase] of text.matchAll(ALLERGIC_TO)) {
+    // After a comma only a known allergen counts, because "allergic to dairy, masala dosa" goes on to name the order.
+    const first = phrase!.split(",")[0]!;
+    const words = first.split(/&|\band\b|\bor\b|\baur\b/).map((w) => w.trim());
+    lists.push(...words.filter((w) => w && w.split(" ").length <= 2 && !NOT_AN_ALLERGEN.test(w) && !(w.includes(" ") && w.split(" ").some((part) => DISH_WORDS.has(part) && !new RegExp(`^${ALLERGEN_ITEM}$`).test(part)))));
+  }
   return normaliseAllergens(lists.flatMap((list) => list.split(/\s*(?:,|&|\band\b|\bor\b|\baur\b)\s*/)));
 }
 
@@ -119,10 +140,12 @@ export function parseIntent(message: string): Intent {
   const text = message.toLowerCase().replace(/(\d),(\d{3})\b/g, "$1$2").replace(/[“”"]/g, "").replace(/’/g, "'").replace(/\s+/g, " ").trim();
   const bare = text.replace(/[.!,]+/g, " ").replace(/\s+/g, " ").trim();
   const core = bare.replace(YES_FILLER, " ").replace(/\s+/g, " ").trim();
-  const avoidAllergens = findAllergens(text);
+  const stated = text.replace(NOT_ALLERGIC, " ");
+  const diet = findDiet(text);
+  const avoidAllergens = [...new Set([...findAllergens(stated), ...(diet && /\bvegan\b/.test(text) ? ["dairy", "egg"] : [])])];
 
   // Allergen phrases are removed first, so "no peanuts" is never read as a wish for peanuts.
-  let rest = AVOID_PATTERNS.reduce((remaining, pattern) => remaining.replace(pattern, " "), ` ${text} `);
+  let rest = AVOID_PATTERNS.reduce((remaining, pattern) => remaining.replace(pattern, " "), ` ${stated} `);
   const cuisine = CUISINES.find(([pattern]) => pattern.test(rest))?.[1];
   const fromWhere = /\bfrom\s+((?:the\s+)?[a-z][a-z' ]*?(?:\s\d{1,3})?)(?=\s*(?:[,.?!]|$|\bunder\b|\bbelow\b|\bfor\b|\bin\b|\bwithout\b))/.exec(rest)?.[1]?.trim();
   // "From the best rated place" describes a restaurant, it does not name one.
@@ -131,7 +154,7 @@ export function parseIntent(message: string): Intent {
   if (cuisine) rest = rest.replace(/\bchaat\b/, (w) => (/\bsprouts?\b/.test(rest) ? w : " "));
 
   const foodWords = [...new Set(rest.split(/[^a-z]+/).map((w) => FOOD_SYNONYMS[w] ?? w).map((w) => (DISH_WORDS.has(w) ? w : w.replace(/s$/, ""))))]
-    .filter((w) => DISH_WORDS.has(w) && w !== "veg");
+    .filter((w) => DISH_WORDS.has(w) && w !== "veg" && !avoidAllergens.includes(w));
 
   const eta = /(\d{1,3})\s*(?:min|minute|mins|minutes)\b/.exec(text);
   const mild = /\b(less spicy|not spicy|non[- ]spicy|mild|kam (?:teekha|spicy|mirch)|no spice)\b/.test(text);
@@ -151,6 +174,7 @@ export function parseIntent(message: string): Intent {
     maxTotal: findMaxTotal(text),
     maxEta: eta ? Number(eta[1]) : undefined,
     avoidAllergens,
+    diet,
     vegOnly: /\b(veg|vegetarian|shakahari|jain)\b/.test(text) && !/\bnon[- ]?veg/.test(text),
     jainOnly: /\bjain\b/.test(text),
     minSpice: spicy ? 3 : undefined,

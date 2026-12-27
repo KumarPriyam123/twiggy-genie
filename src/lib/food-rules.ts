@@ -45,31 +45,54 @@ const ALLERGEN_ALIASES: Record<string, string[]> = {
   lactose: ["dairy"],
   doodh: ["dairy"],
   cheese: ["dairy"],
+  ghee: ["dairy"],
+  curd: ["dairy"],
+  dahi: ["dairy"],
   gluten: ["gluten"],
   wheat: ["gluten"],
   maida: ["gluten"],
   soy: ["soy"],
   soya: ["soy"],
+  soybean: ["soy"],
+  tofu: ["soy"],
   egg: ["egg"],
   anda: ["egg"],
   shellfish: ["shellfish"],
   prawn: ["shellfish"],
   shrimp: ["shellfish"],
   crab: ["shellfish"],
+  lobster: ["shellfish"],
+  crustacean: ["shellfish"],
   fish: ["fish"],
   seafood: ["shellfish", "fish"],
 };
 
 export const ALLERGEN_WORDS = Object.keys(ALLERGEN_ALIASES);
 
-/** Turns "Peanuts", "tree nuts" or "milk" into dataset allergen ids. Unknown words are kept as typed. */
+const allergensNamed = (word: string): string[] | undefined => ALLERGEN_ALIASES[word] ?? ALLERGEN_ALIASES[word.replace(/s$/, "")];
+
+/** "dairy products", "shell fish" and "cashew nuts": reads a longer phrase two words at a time, then one. */
+function allergensInPhrase(words: string[]): string[] {
+  const found: string[] = [];
+  for (let i = 0; i < words.length; i++) {
+    const [word, next] = [words[i]!, words[i + 1]];
+    const pair = next && (allergensNamed(`${word}_${next}`) ?? allergensNamed(word + next));
+    if (pair) i++;
+    else if (/^nuts?$/.test(word) && found.length > 0) continue; // the "nuts" in "cashew nuts" adds nothing
+    found.push(...(pair || allergensNamed(word) || []));
+  }
+  return found;
+}
+
+/** Turns "Peanuts", "tree nuts" or "milk products" into dataset allergen ids. Unknown phrases are kept as typed. */
 export function normaliseAllergens(input: readonly string[]): string[] {
   const result = new Set<string>();
   for (const raw of input) {
-    const word = raw.trim().toLowerCase().replace(/[\s-]+/g, "_");
-    if (!word) continue;
-    const singular = word.replace(/s$/, "");
-    for (const id of ALLERGEN_ALIASES[word] ?? ALLERGEN_ALIASES[singular] ?? [word]) result.add(id);
+    const words = raw.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    if (!words.length) continue;
+    const phrase = words.join("_");
+    const known = allergensNamed(phrase) ?? allergensInPhrase(words);
+    for (const id of known.length > 0 ? known : [phrase]) result.add(id);
   }
   return [...result];
 }
@@ -115,6 +138,13 @@ export function fitsDiet(dish: FoodFacts, diet: Diet): boolean {
     case "jain":
       return dish.veg_type === "veg" && dish.jain_friendly;
   }
+}
+
+const STRICTNESS: Diet[] = ["nonveg", "eggetarian", "veg", "jain"];
+
+/** The diet to apply when a chat mentions one. It can only be stricter than the profile, never looser. */
+export function stricterDiet(profile: Diet, asked?: Diet): Diet {
+  return asked && STRICTNESS.indexOf(asked) > STRICTNESS.indexOf(profile) ? asked : profile;
 }
 
 /** Reasons this dish must not be served to this person. Empty means it is allowed. */

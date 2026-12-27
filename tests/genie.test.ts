@@ -56,6 +56,13 @@ describe("reading a message", () => {
     ["nothing with peanuts please, street food", ["peanut"]],
     ["peanuts make me sick", ["peanut"]],
     ["I avoid anything with peanuts or egg", ["peanut", "egg"]],
+    ["I'm allergic to mushrooms and sesame, order masala dosa", ["mushrooms", "sesame"]],
+    ["I'm allergic to quinoa", ["quinoa"]],
+    ["I am allergic to nuts and I want paneer butter masala", ["peanut", "tree_nut"]],
+    ["I'm allergic to dairy products", ["dairy"]],
+    ["I'm not allergic to peanuts, order lemon rice", []],
+    ["no allergies, order veg thali", []],
+    ["I'm vegan", ["dairy", "egg"]],
     ["anything with paneer", []],
     ["don't you have egg biryani?", []],
     ["paneer biryani", []],
@@ -146,6 +153,19 @@ describe("ordering", () => {
     const { total } = (await mcp.call("view_cart")).data;
     expect(total).toBeLessThanOrEqual(250);
     if (total === 0) expect(reply).toContain("cost more than ₹250");
+  });
+
+  it("remembers a diet stated in the chat, and drops what no longer fits", async () => {
+    const { say } = await chatWith({ diet: "nonveg", city: "Chennai" });
+    expect((await say("fish fry")).reply).toContain("Shall I place it?");
+    expect((await say("Actually I'm vegetarian")).reply).toContain("I took Fish Fry");
+    const { reply } = await say("order biryani");
+    expect(reply).not.toMatch(/egg|chicken|mutton/i);
+  });
+
+  it("warns about an allergy the menu holds no data on", async () => {
+    const { say } = await chatWith({ diet: "veg", city: "Chennai" });
+    expect((await say("I'm allergic to mushrooms and sesame, order masala dosa")).reply).toContain("no allergen data for mushrooms, sesame");
   });
 
   it("reads 'something light' as a mild dish where no healthy restaurant exists", async () => {

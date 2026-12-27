@@ -4,7 +4,7 @@ import { CANCELLABLE, CONFIRMATION_TTL_MINUTES, HIGH_VALUE_LIMIT, ORDER_TIMELINE
 import { getDb, type Queryable } from "../db";
 import { TwiggyError } from "../errors";
 import { assertOrderable, cartRows, lockUser, readCart, type Cart } from "./cart";
-import { allergenConflicts } from "../food-rules";
+import { allergenConflicts, blockedReasons } from "../food-rules";
 import { getRestaurant } from "./catalog";
 
 export type OrderStatus = (typeof ORDER_TIMELINE)[number]["status"] | "CANCELLED";
@@ -55,14 +55,16 @@ async function checkedCart(tx: Queryable, user: User, alsoAvoid: string[] = []):
   const rows = await cartRows(tx, user.id);
   if (!rows[0]) throw new TwiggyError("CART_EMPTY", "The cart is empty. Add a dish first.");
   const restaurant = await getRestaurant(tx, rows[0].restaurant_id);
-  const unsafe = rows.filter((dish) => allergenConflicts(dish, [...user.allergens, ...alsoAvoid]).length > 0);
+  const eater = { ...user, allergens: [...new Set([...user.allergens, ...alsoAvoid])] };
+  const unsafe = rows.filter((dish) => blockedReasons(dish, eater.diet, eater.allergens).length > 0);
   if (unsafe.length > 0) {
-    throw new TwiggyError("ALLERGEN_CONFLICT", `The cart has ${unsafe.map((d) => d.name).join(" and ")}, which this user must avoid. Remove it, then preview again.`, {
+    const code = unsafe.some((d) => allergenConflicts(d, eater.allergens).length > 0) ? "ALLERGEN_CONFLICT" : "DIET_CONFLICT";
+    throw new TwiggyError(code, `The cart has ${unsafe.map((d) => d.name).join(" and ")}, which this user must avoid. Remove it, then preview again.`, {
       dish_ids: unsafe.map((d) => d.id),
     });
   }
   for (const dish of rows) assertOrderable(user, dish, restaurant);
-  return readCart(tx, user);
+  return readCart(tx, eater);
 }
 
 async function createConfirmation(

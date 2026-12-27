@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { User } from "../auth";
 import { getDb } from "../db";
+import { stricterDiet } from "../food-rules";
 import type { TwiggyClient } from "../mcp/client";
 import { isSearchable, isSimpleOrder, isVagueOrder, parseIntent } from "./intent";
 import { AllProvidersFailed, chat, providers, type ChatMessage } from "./llm";
@@ -18,7 +19,7 @@ function systemPrompt(turn: Turn): string {
   return `You are Genie, the ordering assistant of Twiggy, an Indian food delivery app. Use the tools to find food and fill the cart.
 
 The user: ${user.diet} diet; allergens: ${user.allergens.join(", ") || "none"}; city: ${user.city}; usual budget: ${user.budget ? `₹${user.budget}` : "not set"}.
-Said in this chat: avoid ${state.avoid.join(", ") || "nothing extra"}; limit for this order: ${state.maxTotal ? `₹${state.maxTotal}` : "none"}.
+Said in this chat: diet ${state.diet ?? "as above"}; avoid ${state.avoid.join(", ") || "nothing extra"}; limit for this order: ${state.maxTotal ? `₹${state.maxTotal}` : "none"}.
 
 - When the user asks for food, search, pick the best match yourself, and add it to the cart. Do not list options unless nothing fits or they ask.
 - A price limit is for the whole order, so divide it by the quantity. "Spicy" means min_spice 3. "Mild" or "light" means max_spice 1.
@@ -137,6 +138,7 @@ export async function runTurn({ user, mcp, message, state, emit }: TurnInput): P
 
   state.messages.push({ role: "user", text: message });
   state.avoid = [...new Set([...state.avoid, ...intent.avoidAllergens])];
+  if (intent.diet) state.diet = stricterDiet(state.diet ?? "nonveg", intent.diet);
   if (intent.maxTotal) state.maxTotal = intent.maxTotal;
   const wasAsked = state.asked;
   const saysOnlyNo = intent.no && intent.action === "order" && intent.foodWords.length === 0 && intent.avoidAllergens.length === 0;
@@ -152,8 +154,8 @@ export async function runTurn({ user, mcp, message, state, emit }: TurnInput): P
     turn.say("No problem, I haven't ordered anything. Your cart is still here. What would you like to change?");
   } else if (intent.yes && !wasAsked && (await turn.cart()).items.length > 0) {
     await turn.preview(); // "yes" with nothing pending: show what they would be agreeing to
-  } else if (intent.avoidAllergens.length > 0 && !isSearchable({ ...intent, avoidAllergens: [] }) && (await turn.cart()).items.length > 0) {
-    await turn.preview(); // a new allergy: the preview takes out whatever is no longer safe
+  } else if ((intent.avoidAllergens.length > 0 || intent.diet) && !isSearchable({ ...intent, avoidAllergens: [], vegOnly: false }) && (await turn.cart()).items.length > 0) {
+    await turn.preview(); // a new allergy or diet: the preview takes out whatever is no longer safe
   } else if (isVagueOrder(intent) && !wasAsked && !wasPending) {
     turn.ask(clarifyingQuestion(turn));
   } else {

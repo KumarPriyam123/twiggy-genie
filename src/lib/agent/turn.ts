@@ -104,8 +104,9 @@ export class Turn {
   /** Every tool call goes through here, so facts from the chat are enforced even if the model forgets them. */
   async call(name: string, args: Record<string, unknown> = {}): Promise<ToolResult> {
     const enforced = { ...args };
-    if (["search_restaurants", "get_menu", "add_to_cart", "preview_order"].includes(name) && this.state.avoid.length > 0) {
-      enforced.avoid_allergens = [...new Set([...((args.avoid_allergens as string[]) ?? []), ...this.state.avoid])];
+    if (["search_restaurants", "get_menu", "add_to_cart", "preview_order"].includes(name)) {
+      if (this.state.avoid.length > 0) enforced.avoid_allergens = [...new Set([...((args.avoid_allergens as string[]) ?? []), ...this.state.avoid])];
+      if (this.state.diet) enforced.diet = this.state.diet;
     }
     if (name === "preview_order" && this.state.maxTotal !== undefined) enforced.max_total = this.state.maxTotal;
 
@@ -134,7 +135,7 @@ export class Turn {
   async preview(): Promise<boolean> {
     this.cartNeedsPreview = false;
     const result = await this.call("preview_order");
-    if (result.data.error?.code === "ALLERGEN_CONFLICT") return this.dropUnsafe(result.data.error.dish_ids);
+    if (result.data.error?.dish_ids) return this.dropUnsafe(result.data.error.dish_ids);
     if (!result.ok) {
       this.say(result.data.error.message);
       return false;
@@ -156,13 +157,13 @@ export class Turn {
     return true;
   }
 
-  /** The user named an allergy after the dish was already in the cart. */
+  /** The user named an allergy or a diet after the dish was already in the cart. */
   private async dropUnsafe(dishIds: string[]): Promise<boolean> {
     const before = await this.cart();
     const names = before.items.filter((i) => dishIds.includes(i.dish_id)).map((i) => i.name);
     for (const dish_id of dishIds) await this.call("update_cart", { dish_id, quantity: 0 });
     this.cartNeedsPreview = false;
-    this.say(`I took ${names.join(" and ")} out of your cart, because you need to avoid ${names.length > 1 ? "them" : "it"}.`);
+    this.say(`I took ${names.join(" and ")} out of your cart, because ${names.length > 1 ? "they don't" : "it doesn't"} fit what you told me you can eat.`);
     if (before.items.length > names.length) return this.preview();
     this.ask("What would you like instead?");
     return false;

@@ -1,3 +1,4 @@
+import type { Diet } from "../food-rules";
 import type { Cart } from "../commerce/cart";
 import type { Order, Preview } from "../commerce/orders";
 
@@ -23,6 +24,8 @@ export interface ConversationState {
   messages: Array<{ role: "user" | "assistant"; text: string }>;
   /** Allergens mentioned in this chat, on top of the profile. */
   avoid: string[];
+  /** "I'm vegetarian" said in this chat, when the profile allows more. */
+  diet?: Diet;
   /** Spending limit given for the current order. */
   maxTotal?: number;
   /** A preview the user has been shown and not yet answered. The only way to reach place_order. */

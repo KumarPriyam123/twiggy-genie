@@ -129,7 +129,7 @@ export async function addToCart(user: User, dishId: string, quantity: number, op
        ON CONFLICT (user_id, dish_id) DO UPDATE SET quantity = cart_items.quantity + EXCLUDED.quantity`,
       [user.id, dish.id, quantity],
     );
-    return readCart(tx, user);
+    return readCart(tx, { ...user, allergens: [...new Set([...user.allergens, ...(options.avoidAllergens ?? [])])] });
   });
 }
 

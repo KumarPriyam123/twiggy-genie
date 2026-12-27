@@ -6,7 +6,7 @@ import { getMenu, searchRestaurants } from "../commerce/catalog";
 import { cancelOrder, getUsuals, placeOrder, previewOrder, trackOrder } from "../commerce/orders";
 import { CONFIRMATION_TTL_MINUTES, HIGH_VALUE_LIMIT, MAX_QUANTITY } from "../config";
 import { TwiggyError } from "../errors";
-import { normaliseAllergens } from "../food-rules";
+import { normaliseAllergens, stricterDiet, type Diet } from "../food-rules";
 import { cartOutput, menuOutput, orderOutput, previewOutput, searchOutput, usualsOutput } from "./schemas";
 
 const INSTRUCTIONS = `Twiggy delivers food in Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune.
@@ -41,8 +41,14 @@ const avoidAllergens = z
   .optional()
   .describe("Extra allergens the user mentioned in this chat. Profile allergens always apply");
 
+const diet = z
+  .enum(["eggetarian", "veg", "jain"])
+  .optional()
+  .describe("A diet the user mentioned in this chat, if stricter than their profile. It can never loosen the profile");
+
 /** The one place tools are defined. Claude, Cursor and Genie all get this same server. */
 export function buildMcpServer(user: User): McpServer {
+  const eating = (asked?: Diet): User => ({ ...user, diet: stricterDiet(user.diet, asked) });
   const server = new McpServer({ name: "twiggy", version: "1.0.0" }, { instructions: INSTRUCTIONS });
 
   server.registerTool(
@@ -63,6 +69,7 @@ export function buildMcpServer(user: User): McpServer {
         min_spice: z.number().min(0).max(5).optional().describe("3 or more is spicy"),
         max_spice: z.number().min(0).max(5).optional().describe("1 or less is mild"),
         avoid_allergens: avoidAllergens,
+        diet,
         include_closed: z.boolean().optional().describe("Also list closed restaurants. They cannot take orders"),
         sort_by: z.enum(["rating", "price", "eta", "spice"]).optional(),
         limit: z.number().int().min(1).max(20).optional().describe("Restaurants to return, default 5"),
@@ -70,7 +77,7 @@ export function buildMcpServer(user: User): McpServer {
       outputSchema: searchOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    (input) => respond(() => searchRestaurants(user, input)),
+    (input) => respond(() => searchRestaurants(eating(input.diet), input)),
   );
 
   server.registerTool(
@@ -78,11 +85,11 @@ export function buildMcpServer(user: User): McpServer {
     {
       title: "Get a restaurant's full menu",
       description: "Every dish at one restaurant. Dishes with safe_for_you: false cannot be ordered by this user; blocked_reasons says why.",
-      inputSchema: z.object({ restaurant_id: z.string().describe("For example R001"), avoid_allergens: avoidAllergens }),
+      inputSchema: z.object({ restaurant_id: z.string().describe("For example R001"), avoid_allergens: avoidAllergens, diet }),
       outputSchema: menuOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    ({ restaurant_id, avoid_allergens }) => respond(() => getMenu(user, restaurant_id, avoid_allergens)),
+    ({ restaurant_id, avoid_allergens, diet }) => respond(() => getMenu(eating(diet), restaurant_id, avoid_allergens)),
   );
 
   server.registerTool(
@@ -96,12 +103,13 @@ export function buildMcpServer(user: User): McpServer {
         quantity: quantity.default(1),
         replace_cart: z.boolean().default(false).describe("Empty the cart first if it has another restaurant's food. Ask the user before using this"),
         avoid_allergens: avoidAllergens,
+        diet,
       }),
       outputSchema: cartOutput,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
     (input) =>
-      respond(() => addToCart(user, input.dish_id, input.quantity, { replaceCart: input.replace_cart, avoidAllergens: input.avoid_allergens })),
+      respond(() => addToCart(eating(input.diet), input.dish_id, input.quantity, { replaceCart: input.replace_cart, avoidAllergens: input.avoid_allergens })),
   );
 
   server.registerTool(
@@ -136,11 +144,12 @@ export function buildMcpServer(user: User): McpServer {
       inputSchema: z.object({
         max_total: z.number().positive().optional().describe("The spending limit the user gave for this order, in rupees. It can lower their usual budget, not raise it"),
         avoid_allergens: avoidAllergens,
+        diet,
       }),
       outputSchema: previewOutput,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    ({ max_total, avoid_allergens }) => respond(() => previewOrder(user, max_total, avoid_allergens)),
+    ({ max_total, avoid_allergens, diet }) => respond(() => previewOrder(eating(diet), max_total, avoid_allergens)),
   );
 
   server.registerTool(
