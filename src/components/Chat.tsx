@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import type { GenieEvent } from "@/lib/agent/types";
+import type { DishOption, GenieEvent } from "@/lib/agent/types";
 import { suggestionFor } from "@/lib/agent/suggestions";
 import type { Cart } from "@/lib/commerce/cart";
 import type { Order } from "@/lib/commerce/orders";
@@ -13,6 +13,7 @@ interface Message {
   text: string;
   steps: ToolStep[];
   awaitingYes?: boolean;
+  options?: DishOption[];
 }
 
 const TOOL_LABELS: Record<string, string> = {
@@ -27,6 +28,9 @@ const TOOL_LABELS: Record<string, string> = {
   cancel_order: "Cancelled the order",
   get_usuals: "Looked up your usuals",
 };
+
+/** Common changes to an order, sent as ordinary messages. */
+const EDITS = ["Make it two", "Something cheaper", "Less spicy"];
 
 const STATUS_NEWS: Partial<Record<Order["status"], string>> = {
   ACCEPTED: "has accepted your order.",
@@ -95,7 +99,7 @@ export function Chat({ order, onCart, onOrder }: { order: Order | null; onCart: 
     if (!message || busy) return;
     setDraft("");
     setBusy(true);
-    setMessages((all) => [...all.map((m) => ({ ...m, awaitingYes: false })), { from: "you", text: message, steps: [] }, { from: "genie", text: "", steps: [] }]);
+    setMessages((all) => [...all.map((m) => ({ ...m, awaitingYes: false, options: [] })), { from: "you", text: message, steps: [] }, { from: "genie", text: "", steps: [] }]);
     let reply = "";
     try {
       await streamEvents<GenieEvent | { type: "conversation"; id: string }>("/api/chat", { message, conversation_id: conversation.current }, (event) => {
@@ -111,7 +115,7 @@ export function Chat({ order, onCart, onOrder }: { order: Order | null; onCart: 
             updateLast((m) => ({ ...m, steps: [...m.steps, event] }));
             break;
           case "done":
-            updateLast((m) => ({ ...m, awaitingYes: event.awaitingYes }));
+            updateLast((m) => ({ ...m, awaitingYes: event.awaitingYes, options: event.options }));
             break;
           case "cart":
             onCart(event.cart);
@@ -163,6 +167,16 @@ export function Chat({ order, onCart, onOrder }: { order: Order | null; onCart: 
               <div className="confirm">
                 <button className="primary" onClick={() => send("yes")}>Yes, order it</button>
                 <button className="quiet" onClick={() => send("no")}>Not yet</button>
+              </div>
+            )}
+            {m.awaitingYes && !busy && (
+              <div className="starters edits">{EDITS.map((edit) => <button key={edit} onClick={() => send(edit)}>{edit}</button>)}</div>
+            )}
+            {!!m.options?.length && !busy && (
+              <div className="starters picks">
+                {m.options.map((o, i) => (
+                  <button key={o.dish_id} onClick={() => send(String(i + 1))}><b>{o.name}</b> ₹{o.price}</button>
+                ))}
               </div>
             )}
           </article>

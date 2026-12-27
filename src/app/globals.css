@@ -55,6 +55,8 @@ article.you { align-self: flex-end; background: var(--counter); padding: 0.6rem 
 article.genie { align-self: flex-start; }
 .thinking { color: var(--soft); }
 .confirm { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+.edits, .picks { margin-top: 0.75rem; }
+.edits button { font-size: 0.85rem; }
 
 .trace { list-style: none; padding: 0 0 0 0.75rem; margin-bottom: 0.6rem; border-left: 2px solid var(--line); font-size: 0.85rem; color: var(--soft); }
 .trace summary { cursor: pointer; padding: 0.15rem 0; }

@@ -39,6 +39,8 @@ export class Turn {
   readonly startedAt = Date.now();
   readonly hinglish: boolean;
   reply = "";
+  /** Dishes offered as a numbered list in this reply. The browser shows them as buttons. */
+  offered: DishOption[] = [];
 
   constructor(
     readonly user: User,
@@ -173,6 +175,7 @@ export class Turn {
 
   offer(intro: string, options: DishOption[]): void {
     this.state.options = options;
+    this.offered = options;
     this.state.optionQuantity = this.intent.quantity ?? 1;
     const list = options.map((o, n) => `${n + 1}. ${o.name}, ₹${o.price}, from ${o.restaurant}`).join("\n");
     this.say(`${intro}\n\n${list}\n\n${this.hinglish ? "Number bataiye, ya kuch aur chahiye?" : "Pick a number, or tell me something else."}`);

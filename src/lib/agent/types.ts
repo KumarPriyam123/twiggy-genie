@@ -8,7 +8,7 @@ export type GenieEvent =
   | { type: "cart"; cart: Cart }
   | { type: "preview"; preview: Preview }
   | { type: "order"; order: Order }
-  | { type: "done"; awaitingYes: boolean; engine: string; inputTokens: number; outputTokens: number; ms: number }
+  | { type: "done"; awaitingYes: boolean; options: DishOption[]; engine: string; inputTokens: number; outputTokens: number; ms: number }
   | { type: "error"; message: string };
 
 export interface DishOption {

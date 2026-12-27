@@ -148,6 +148,13 @@ describe("ordering", () => {
     if (total === 0) expect(reply).toContain("cost more than ₹250");
   });
 
+  it("sends the offered dishes along, so the browser can show them as buttons", async () => {
+    const { say } = await chatWith({ diet: "veg", city: "Bengaluru", allergens: ["dairy"] });
+    const { events } = await say("paneer butter masala");
+    const done = events.find((e) => e.type === "done");
+    expect(done?.type === "done" && done.options.length).toBeGreaterThan(0);
+  });
+
   it("offers something when no safe dish fits every wish", async () => {
     const { say } = await chatWith({ diet: "jain", city: "Mumbai" });
     expect((await say("something spicy for dinner under 200")).reply).toMatch(/₹\d/);
